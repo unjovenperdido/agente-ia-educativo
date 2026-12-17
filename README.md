@@ -6,7 +6,7 @@ repositorios públicos) o en tu propio equipo.
 
 ## Cómo funciona en la nube
 
-- Cada 6 horas, el workflow **Agente educativo** corre ~40 ciclos y guarda su estado en la rama **`estado`**
+- Una vez al día, el workflow **Agente educativo** corre 20 ciclos (editable en el workflow) y guarda su estado en la rama **`estado`**
   (base de datos SQLite, notas en `conocimiento/`, diario por ciclo y `STATUS.md` con el panel).
 - Dos jobs separados: `estudiar` (ejecuta código ajeno, **solo permisos de lectura**) y `guardar`
   (publica el estado, **no ejecuta código ajeno**). Así un repo malicioso no puede escribir en tu repositorio.

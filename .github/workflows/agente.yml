@@ -1,14 +1,16 @@
 name: Agente educativo
 
-# Corre cada 6 horas (y a mano desde la pestaña Actions). Gratis en repositorios públicos.
+# Corre una vez al día (y a mano desde la pestaña Actions).
+# Repo privado: ~2000 min/mes gratis, por eso 1 ejecución diaria de 20 ciclos.
+# Repo público: minutos ilimitados; puedes cambiar el cron a "17 */6 * * *" y los ciclos a 40.
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 9 * * *"
   workflow_dispatch:
     inputs:
       ciclos:
         description: "Ciclos a ejecutar en esta sesión"
-        default: "40"
+        default: "20"
 
 # Nunca dos ejecuciones a la vez: protege la base de datos de estado
 concurrency:
@@ -19,7 +21,7 @@ jobs:
   estudiar:
     # AQUÍ SE EJECUTA CÓDIGO AJENO: este job solo tiene permisos de lectura y no hace push.
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -53,7 +55,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}   # solo lectura; sube el límite de la API de búsqueda
         run: |
           python agente_ia/agent.py --real --execute-untrusted --install-deps \
-            --cycles "${{ github.event.inputs.ciclos || '40' }}" --sleep 5
+            --cycles "${{ github.event.inputs.ciclos || '20' }}" --sleep 5
 
       - name: Empaquetar estado (sin temporales)
         run: |
