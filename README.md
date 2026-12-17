@@ -12,6 +12,27 @@ repositorios públicos) o en tu propio equipo.
   (publica el estado, **no ejecuta código ajeno**). Así un repo malicioso no puede escribir en tu repositorio.
 - Cada ejecución arranca en una máquina virtual nueva y se destruye al terminar.
 
+## Qué hace al aprender (ideas inspiradas en OpenJarvis, todo gratis y local)
+
+[OpenJarvis](https://scalingintelligence.stanford.edu/blogs/openjarvis) (Stanford, Apache 2.0) es un framework
+de agentes locales. De él se adaptaron estas ideas, sin dependencias de pago:
+
+| Idea | Cómo está aquí |
+|---|---|
+| Orquestador que reparte el trabajo | `planner.py` decide en cada ciclo: explorar, estudiar, capacidades, resumen |
+| Memoria con recuperación local | `memory.py`: SQLite FTS5 + BM25. Pregunta con `--ask "..."` |
+| Bucle de aprendizaje | Estrategias y temas se eligen con bandidos; `epsilon` se adapta a los resultados recientes |
+| Curiosidad | De los repos buenos deduce temas nuevos (`python <librería>`) |
+| Eficiencia como métrica | Tiempo, sandbox, disco y peticiones por ciclo en `STATUS.md` |
+| Skills aprendidas | `PLAYBOOK.md`: reglas y estrategias destiladas de su propia experiencia |
+| `jarvis doctor` | `python agente_ia/agent.py --doctor` |
+| Motor de inferencia intercambiable | Ollama (`OLLAMA_MODEL`) o cualquier servidor compatible con OpenAI (`LLM_BASE_URL`) |
+
+```bash
+python3 agente_ia/agent.py --doctor                          # qué puede hacer tu equipo
+python3 agente_ia/agent.py --ask "cómo manejar timeouts"     # consulta a su memoria
+```
+
 ## Puesta en marcha (5 minutos)
 
 1. Crea un repositorio **público** en GitHub (por ejemplo `agente-ia-educativo`) y sube este contenido.

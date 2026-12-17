@@ -5,6 +5,8 @@ import sqlite3
 import time
 from pathlib import Path
 
+from config import STRENGTH
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS repos(
     full_name TEXT PRIMARY KEY, topic TEXT, stars INTEGER, pushed_at TEXT, license TEXT,
@@ -18,6 +20,12 @@ CREATE TABLE IF NOT EXISTS experiments(
 CREATE TABLE IF NOT EXISTS lessons(
     id INTEGER PRIMARY KEY AUTOINCREMENT, cycle INTEGER, repo TEXT, category TEXT, text TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS topics(
+    name TEXT PRIMARY KEY, pulls INTEGER DEFAULT 0, reward REAL DEFAULT 0,
+    origin TEXT, added_ts REAL);              -- origin: semilla | curiosidad
+CREATE TABLE IF NOT EXISTS metrics(           -- eficiencia por ciclo (idea de OpenJarvis: coste como métrica de primer nivel)
+    cycle INTEGER PRIMARY KEY, seconds REAL, sandbox_seconds REAL, disk_mb REAL,
+    repos_done INTEGER, api_calls INTEGER);
 CREATE INDEX IF NOT EXISTS idx_repos_status_score ON repos(status, score DESC);
 """
 
@@ -28,6 +36,52 @@ class DB:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
+        try:  # Memoria con búsqueda de texto completo (SQLite FTS5, gratis y local)
+            self.conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(kind, ref, text)")
+            self.has_fts = True
+        except sqlite3.OperationalError:
+            self.has_fts = False
+
+    # ---- memoria indexada ----
+    def index(self, kind: str, ref: str, text: str) -> None:
+        if self.has_fts and text.strip():
+            with self.conn:
+                self.conn.execute("INSERT INTO memory_fts(kind,ref,text) VALUES(?,?,?)", (kind, ref, text[:4000]))
+
+    # ---- temas ----
+    def add_topic(self, name: str, origin: str) -> bool:
+        with self.conn:
+            cur = self.conn.execute("INSERT OR IGNORE INTO topics(name,origin,added_ts) VALUES(?,?,?)",
+                                    (name, origin, time.time()))
+        return cur.rowcount > 0
+
+    def topic_rows(self):
+        return self.conn.execute("SELECT * FROM topics ORDER BY added_ts, name").fetchall()
+
+    def topic_count(self) -> int:
+        return self.conn.execute("SELECT COUNT(*) c FROM topics").fetchone()["c"]
+
+    def bump_topic(self, name: str, pulls: int = 0, reward: float = 0.0) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE topics SET pulls=pulls+?, reward=reward+? WHERE name=?", (pulls, reward, name))
+
+    # ---- métricas ----
+    def log_metrics(self, cycle, seconds, sandbox_seconds, disk_mb, repos_done, api_calls) -> None:
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO metrics VALUES(?,?,?,?,?,?)",
+                              (cycle, seconds, sandbox_seconds, disk_mb, repos_done, api_calls))
+
+    def cycle_sandbox_seconds(self, cycle: int) -> float:
+        return self.conn.execute("SELECT COALESCE(SUM(duration),0) s FROM experiments WHERE cycle=?",
+                                 (cycle,)).fetchone()["s"]
+
+    def strong_success_rate(self, window: int = 30):
+        """Tasa de éxito reciente de las pruebas 'fuertes'. None si aún hay pocos datos."""
+        rows = self.conn.execute("SELECT strategy, outcome FROM experiments ORDER BY id DESC LIMIT 300").fetchall()
+        strong = [r for r in rows if STRENGTH.get(r["strategy"].split("+")[0], 0) >= 0.7][:window]
+        if len(strong) < 5:
+            return None
+        return sum(r["outcome"] == "ok" for r in strong) / len(strong)
 
     # ---- estado clave-valor ----
     def kv_get(self, key: str, default=None):
@@ -83,6 +137,7 @@ class DB:
         with self.conn:
             self.conn.execute("INSERT INTO lessons(cycle,repo,category,text,ts) VALUES(?,?,?,?,?)",
                               (cycle, repo, category, text, time.time()))
+        self.index("leccion", repo, f"{category}: {text}")  # toda lección queda disponible para recordarla
 
     def strategy_stats(self) -> dict[str, tuple[int, int]]:
         rows = self.conn.execute(

@@ -5,6 +5,9 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# "Fuerza" de cada estrategia de prueba: compilar es fácil de aprobar y valida poco; ejecutar pruebas valida mucho.
+STRENGTH = {"unittest": 1.0, "pytest": 1.0, "import_smoke": 0.7, "compileall": 0.3}
+
 
 @dataclass
 class Config:
@@ -51,8 +54,15 @@ class Config:
     stage3_after: int = 10           # Repos analizados para desbloquear video
     capability_every: int = 3        # Cada cuántos ciclos se ejecutan las capacidades
 
-    # --- LLM local opcional (Ollama es gratis) ---
+    # --- Aprendizaje y planificación ---
+    max_topics: int = 30             # Tope de temas (semillas + temas que el agente descubre por curiosidad)
+    digest_every: int = 10           # Cada cuántos ciclos se reescribe PLAYBOOK.md
+
+    # --- LLM opcional y gratuito. Dos opciones locales: Ollama, o cualquier servidor compatible con la API
+    # de OpenAI (llama.cpp server, LM Studio, vLLM...). Sin ninguno, el agente usa plantillas. ---
     ollama_model: str | None = field(default_factory=lambda: os.environ.get("OLLAMA_MODEL"))
+    llm_base_url: str | None = field(default_factory=lambda: os.environ.get("LLM_BASE_URL"))  # p. ej. http://127.0.0.1:8080/v1
+    llm_model: str = field(default_factory=lambda: os.environ.get("LLM_MODEL", "local"))
 
     @property
     def db_path(self) -> Path: return self.base_dir / "estado.sqlite3"

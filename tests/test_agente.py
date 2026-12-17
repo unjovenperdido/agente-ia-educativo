@@ -15,6 +15,9 @@ from analyzer import analyze_repo  # noqa: E402
 from config import Config  # noqa: E402
 from db import DB  # noqa: E402
 from github_client import GitHubClient  # noqa: E402
+from memory import ask, recall  # noqa: E402
+from planner import adapt, plan  # noqa: E402
+from topics import derive_topics, pick_topic  # noqa: E402
 from sandbox import run as sandbox_run  # noqa: E402
 from scoring import passes_hard_filters, score_repo  # noqa: E402
 
@@ -114,6 +117,96 @@ class TestCicloCompleto(unittest.TestCase):
             self.assertEqual(list(cfg.sandbox_dir.iterdir()), [])
             self.assertTrue(any(cfg.knowledge_dir.glob("*.md")))
             self.assertTrue((cfg.base_dir / "STATUS.md").exists())
+
+
+class TestMemoria(unittest.TestCase):
+    def test_recall_encuentra_lecciones_relevantes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            db.add_lesson(1, "a/uno", "timeout", "Superó 20s: bucle infinito esperando entrada del usuario")
+            db.add_lesson(1, "a/dos", "sintaxis", "Error de sintaxis por versión de Python distinta")
+            hits = recall(db, "bucle infinito en las pruebas")
+            self.assertEqual(hits[0]["ref"], "a/uno")
+            self.assertEqual(recall(db, "bucle infinito", exclude_ref="a/uno"), [])
+
+    def test_ask_sin_llm_devuelve_contexto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            self.assertIn("Todavía no recuerdo", ask(cfg, db, "algo desconocido"))
+            db.add_lesson(1, "a/uno", "dependencias", "Falta el módulo requests")
+            self.assertIn("a/uno", ask(cfg, db, "módulo faltante requests"))
+
+
+class TestTemas(unittest.TestCase):
+    def test_primero_los_nuevos_y_luego_el_mejor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            for t in ("malo", "bueno"):
+                db.add_topic(t, "semilla")
+            vistos = {pick_topic(db), pick_topic(db)}
+            self.assertEqual(vistos, {"malo", "bueno"})      # prueba cada tema una vez
+            for _ in range(20):
+                db.bump_topic("bueno", pulls=1, reward=0.9)
+                db.bump_topic("malo", pulls=1, reward=0.1)
+            self.assertEqual(pick_topic(db), "bueno")
+
+    def test_curiosidad_descubre_librerias_externas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, max_topics=3)
+            db = DB(cfg.db_path)
+            analisis = {"calidad": 80, "top_imports": [("os", 5), ("requests", 4), ("mipkg", 3), ("flask", 2), ("rich", 1)]}
+            nuevos = derive_topics(cfg, db, analisis, {"mipkg"})
+            self.assertEqual(nuevos, ["python requests", "python flask", "python rich"])
+            self.assertEqual(derive_topics(cfg, db, {**analisis, "calidad": 10}, set()), [])  # calidad baja: nada
+            self.assertEqual(db.topic_count(), 3)                                            # respeta el tope
+
+
+class TestPlanificador(unittest.TestCase):
+    def test_epsilon_sube_si_las_pruebas_fuertes_fallan(self):
+        from sandbox import RunResult
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            self.assertIsNone(adapt(cfg, db))                # pocos datos: no cambia nada
+            fallo = RunResult(1, False, 0.1, "", "AssertionError")
+            for _ in range(8):
+                db.log_experiment(1, "a/b", "unittest", "cmd", fallo, "fail")
+            adapt(cfg, db)
+            self.assertEqual(cfg.epsilon, 0.4)
+
+    def test_el_plan_incluye_resumen_periodico(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, digest_every=5)
+            db = DB(cfg.db_path)
+            self.assertIn("explorar", plan(cfg, db, 1))      # cola vacía
+            self.assertIn("resumen", plan(cfg, db, 5))
+            self.assertNotIn("resumen", plan(cfg, db, 4))
+
+
+class TestAprendizajeEnElCiclo(unittest.TestCase):
+    def test_metricas_playbook_y_memoria_tras_varios_ciclos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, digest_every=6)
+            db, gh = DB(cfg.db_path), GitHubClient(cfg, LOG)
+            for c in range(1, 13):
+                agent.run_cycle(cfg, db, gh, LOG, c)
+            self.assertEqual(db.conn.execute("SELECT COUNT(*) FROM metrics").fetchone()[0], 12)
+            self.assertTrue((cfg.base_dir / "PLAYBOOK.md").exists())
+            self.assertGreaterEqual(db.topic_count(), 3)
+            self.assertTrue(any(t["pulls"] > 0 and t["reward"] > 0 for t in db.topic_rows()))
+            self.assertTrue(recall(db, "estrategia pasó fuerza"))   # las lecciones quedaron indexadas
+            notas = "".join(p.read_text() for p in cfg.knowledge_dir.glob("*.md"))
+            self.assertIn("Recuerdos relacionados", notas)          # algún repo se conectó con recuerdos previos
+
+
+class TestDoctor(unittest.TestCase):
+    def test_doctor_devuelve_diagnostico(self):
+        res = agent.doctor(Config())
+        self.assertTrue(all(len(x) == 3 for x in res))
+        self.assertTrue(dict((n, ok) for n, ok, _ in res)["SQLite FTS5 (memoria)"])
 
 
 if __name__ == "__main__":

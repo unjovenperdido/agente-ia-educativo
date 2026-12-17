@@ -19,9 +19,11 @@ from config import Config
 class GitHubClient:
     def __init__(self, cfg: Config, log):
         self.cfg, self.log = cfg, log
+        self.api_calls = 0  # peticiones de búsqueda en esta sesión (métrica de eficiencia)
 
     # ------------------------------------------------------------------ búsqueda
     def search(self, topic: str, page: int = 1) -> list[dict]:
+        self.api_calls += 1
         return self._sim_search(topic, page) if self.cfg.simulate else self._real_search(topic, page)
 
     def _real_search(self, topic: str, page: int) -> list[dict]:

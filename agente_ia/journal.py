@@ -7,7 +7,8 @@ from config import Config
 from llm import explain
 
 
-def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], lessons) -> None:
+def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], lessons,
+                    related: list[dict] | None = None) -> str:
     name = repo["full_name"]
     fallback = (f"Este repositorio tiene {analysis['stats'].get('archivos_py', 0)} archivos Python y "
                 f"{analysis['stats'].get('funciones', 0)} funciones. "
@@ -25,7 +26,12 @@ def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
         L.append(f"- `{e['strategy']}` → **{e['outcome']}** ({e['duration']}s)")
     L += ["", "## Qué aprendí"]
     L += [f"- **{l['category']}**: {l['text']}" for l in lessons] or ["- Sin lecciones nuevas"]
-    (cfg.knowledge_dir / f"{name.replace('/', '__')}.md").write_text("\n".join(L) + "\n")
+    if related:  # memoria: conexiones con lo aprendido en repos anteriores
+        L += ["", "## Recuerdos relacionados (de repos anteriores)"]
+        L += [f"- ({h['kind']} · {h['ref']}) {h['snippet']}" for h in related]
+    text = "\n".join(L) + "\n"
+    (cfg.knowledge_dir / f"{name.replace('/', '__')}.md").write_text(text)
+    return text
 
 
 def write_cycle(cfg: Config, cycle: int, topic: str, summary: list[str]) -> None:

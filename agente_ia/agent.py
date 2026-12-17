@@ -21,10 +21,14 @@ from pathlib import Path
 
 from analyzer import analyze_repo
 from capabilities import run_capabilities
-from config import Config
+from config import STRENGTH, Config
 from dashboard import write_status
 from db import DB
 from deps import prepare_python
+from digest import write_playbook
+from memory import ask, recall
+from planner import adapt, plan
+from topics import derive_topics, pick_topic, reward_for, seed
 from github_client import GitHubClient
 from journal import write_cycle, write_repo_note
 from sandbox import run as sandbox_run
@@ -60,9 +64,6 @@ STRATEGIES = {
     "compileall":   (lambda r: True, lambda py: [py, "-m", "compileall", "-q", "."]),
     "import_smoke": (lambda r: True, lambda py: [py, "-c", SMOKE]),
 }
-
-
-STRENGTH = {"unittest": 1.0, "pytest": 1.0, "import_smoke": 0.7, "compileall": 0.3}
 
 
 def pick_strategy(db: DB, cfg: Config, root: Path, tried: set[str]) -> str | None:
@@ -168,46 +169,109 @@ def refill_queue(cfg: Config, db: DB, gh: GitHubClient, topic: str, log) -> int:
 
 
 # ----------------------------------------------------------------------------- un ciclo
+def study_repo(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int, repo) -> str:
+    """Rol 'analista + experimentador + bibliotecario' para un repo. Devuelve una línea de resumen."""
+    name = repo["full_name"]
+    db.set_status(name, "working")  # checkpoint: si el proceso muere, recover() lo reencola
+    dest = cfg.repos_dir / name.replace("/", "__")
+    try:
+        gh.fetch(repo, dest)
+        analysis = analyze_repo(dest)
+        if cfg.simulate or cfg.execute_untrusted:
+            experiments = trial_and_error(cfg, db, log, cycle, name, dest)
+        else:
+            experiments = []
+            db.add_lesson(cycle, name, "seguridad", "Ejecución omitida: activa --execute-untrusted dentro de una VM.")
+        lessons = db.lessons_for(name, cycle)
+
+        # Memoria: ¿qué recuerdo de repos anteriores que se parezca a este?
+        query = " ".join(analysis["patrones"] + list(analysis["malas_practicas"]) + [l["category"] for l in lessons])
+        related = recall(db, query, k=3, exclude_ref=name)
+        note = write_repo_note(cfg, repo, analysis, experiments, lessons, related)
+        db.index("nota", name, note)
+
+        # Aprendizaje: recompensa para el tema que originó este repo + temas nuevos por curiosidad
+        strong_ok = any(e["outcome"] == "ok" and STRENGTH.get(e["strategy"].split("+")[0], 0) >= 0.7
+                        for e in experiments)
+        db.bump_topic(repo["topic"], reward=reward_for(analysis["calidad"], strong_ok))
+        local = {p.stem for p in dest.glob("*.py")} | {d.name for d in dest.iterdir() if d.is_dir()}
+        nuevos = derive_topics(cfg, db, analysis, local)
+
+        db.set_status(name, "done", analysis["calidad"])
+        ok = sum(e["outcome"] == "ok" for e in experiments)
+        extra = f"; temas nuevos por curiosidad: {', '.join(nuevos)}" if nuevos else ""
+        return (f"Estudiado {name} (puntuación {repo['score']}, calidad {analysis['calidad']}); "
+                f"experimentos: {len(experiments)}, exitosos: {ok}{extra}")
+    except Exception as e:
+        log.exception("Fallo con %s", name)
+        db.set_status(name, "failed")
+        db.add_lesson(cycle, name, "error_agente", f"{type(e).__name__}: {e}")
+        return f"Fallo procesando {name}: {type(e).__name__}"
+    finally:
+        shutil.rmtree(dest, ignore_errors=True)  # libera disco: el conocimiento queda en Markdown/SQLite
+
+
 def run_cycle(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int) -> None:
-    topic = cfg.topics[cycle % len(cfg.topics)]
-    summary: list[str] = []
+    t0 = time.time()
+    seed(cfg, db)
+    rate = adapt(cfg, db)                       # ajusta la exploración según el rendimiento reciente
+    actions = plan(cfg, db, cycle)              # el planificador decide qué hacer en este ciclo
+    summary: list[str] = [f"Plan: {', '.join(actions)}" + (f" (éxito fuerte reciente {rate:.0%}, epsilon {cfg.epsilon})" if rate is not None else "")]
+    topic = "-"
 
-    if db.pending_count() < cfg.queue_low_water:
-        summary.append(f"Búsqueda en GitHub: +{refill_queue(cfg, db, gh, topic, log)} repos candidatos")
-
-    repo = db.next_pending()
-    if repo is None:
-        summary.append("Cola vacía: nada que estudiar este ciclo")
-    else:
-        name = repo["full_name"]
-        db.set_status(name, "working")  # checkpoint: si el proceso muere, recover() lo reencola
-        dest = cfg.repos_dir / name.replace("/", "__")
-        try:
-            gh.fetch(repo, dest)
-            analysis = analyze_repo(dest)
-            if cfg.simulate or cfg.execute_untrusted:
-                experiments = trial_and_error(cfg, db, log, cycle, name, dest)
-            else:
-                experiments = []
-                db.add_lesson(cycle, name, "seguridad", "Ejecución omitida: activa --execute-untrusted dentro de una VM.")
-            write_repo_note(cfg, repo, analysis, experiments, db.lessons_for(name, cycle))
-            db.set_status(name, "done", analysis["calidad"])
-            ok = sum(e["outcome"] == "ok" for e in experiments)
-            summary.append(f"Estudiado {name} (puntuación {repo['score']}, calidad {analysis['calidad']}); "
-                           f"experimentos: {len(experiments)}, exitosos: {ok}")
-        except Exception as e:
-            log.exception("Fallo con %s", name)
-            db.set_status(name, "failed")
-            db.add_lesson(cycle, name, "error_agente", f"{type(e).__name__}: {e}")
-            summary.append(f"Fallo procesando {name}: {type(e).__name__}")
-        finally:
-            shutil.rmtree(dest, ignore_errors=True)  # libera disco: el conocimiento queda en Markdown/SQLite
-
-    if cycle % cfg.capability_every == 0:
+    if "explorar" in actions:
+        topic = pick_topic(db)
+        summary.append(f"Búsqueda en GitHub ('{topic}'): +{refill_queue(cfg, db, gh, topic, log)} repos candidatos")
+    if "estudiar" in actions:
+        repo = db.next_pending()
+        if repo is None:
+            summary.append("Cola vacía: nada que estudiar este ciclo")
+        else:
+            topic = repo["topic"]
+            summary.append(study_repo(cfg, db, gh, log, cycle, repo))
+    if "capacidades" in actions:
         summary += run_capabilities(cfg, db, cycle, log)
+    if "resumen" in actions:
+        write_playbook(cfg, db)
+        summary.append("Manual aprendido (PLAYBOOK.md) actualizado")
+
     enforce_disk_budget(cfg, log)
+    db.log_metrics(cycle, round(time.time() - t0, 2), db.cycle_sandbox_seconds(cycle),
+                   round(dir_size_mb(cfg.base_dir), 2), db.done_count(), gh.api_calls)
     write_cycle(cfg, cycle, topic, summary)
     write_status(cfg, db)
+
+
+# ----------------------------------------------------------------------------- diagnóstico
+def doctor(cfg: Config) -> list[tuple[str, bool, str]]:
+    """Como 'jarvis doctor': comprueba qué puede hacer este equipo y qué falta (todo gratuito)."""
+    import sqlite3, urllib.request
+    try:
+        sqlite3.connect(":memory:").execute("CREATE VIRTUAL TABLE t USING fts5(x)")
+        fts = True
+    except sqlite3.OperationalError:
+        fts = False
+
+    def reachable(url: str) -> bool:
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            return True
+        except Exception:
+            return False
+
+    return [
+        ("Python >= 3.10", sys.version_info >= (3, 10), sys.version.split()[0]),
+        ("git", bool(shutil.which("git")), "necesario para descargar repos"),
+        ("SQLite FTS5 (memoria)", fts, "sin esto no hay búsqueda en la memoria"),
+        ("GITHUB_TOKEN", bool(cfg.github_token), "opcional: sube el límite de 60 a 5000 peticiones/h"),
+        ("pytest", importlib.util.find_spec("pytest") is not None, "opcional: más estrategias de prueba"),
+        ("Pillow", importlib.util.find_spec("PIL") is not None, "etapa 2: imágenes (pip install pillow)"),
+        ("ffmpeg", bool(shutil.which("ffmpeg")), "etapa 3: video (sudo apt install ffmpeg)"),
+        ("bubblewrap", bool(shutil.which("bwrap")), "aislamiento extra para ejecutar código ajeno"),
+        ("Ollama local", reachable("http://127.0.0.1:11434/api/tags"), "opcional: LLM gratis (ollama.com)"),
+        ("Servidor LLM OpenAI-compatible", bool(cfg.llm_base_url) and reachable(cfg.llm_base_url.rstrip("/") + "/models"),
+         "opcional: LLM_BASE_URL (llama.cpp, LM Studio...)"),
+    ]
 
 
 # ----------------------------------------------------------------------------- bucle infinito
@@ -220,6 +284,8 @@ def main() -> None:
     ap.add_argument("--install-deps", action="store_true", help="venv por repo con requirements.txt (solo wheels)")
     ap.add_argument("--cycles", type=int, default=None, help="Ciclos a ejecutar en esta sesión (omitir = infinito)")
     ap.add_argument("--home", type=Path, default=None)
+    ap.add_argument("--ask", metavar="PREGUNTA", help="Pregunta a la memoria del agente y sale")
+    ap.add_argument("--doctor", action="store_true", help="Diagnóstico del entorno y sale")
     ap.add_argument("--sleep", type=float, default=None)
     a = ap.parse_args()
 
@@ -227,6 +293,14 @@ def main() -> None:
     if a.home: cfg.base_dir = a.home.expanduser()
     if a.sleep is not None: cfg.cycle_sleep_s = a.sleep
     cfg.ensure_dirs()
+
+    if a.doctor:
+        for nombre, ok, nota in doctor(cfg):
+            print(f"[{'OK' if ok else '--'}] {nombre}: {nota}")
+        return
+    if a.ask:
+        print(ask(cfg, DB(cfg.db_path), a.ask))
+        return
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(cfg.base_dir / "agente.log")])
