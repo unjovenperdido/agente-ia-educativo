@@ -1,0 +1,25 @@
+2026-12-17 15:49:39,752 INFO Reencolados tras reinicio: 0
+2026-12-17 15:49:39,752 INFO === Ciclo 1 (modo real) ===
+2026-12-17 15:49:40,801 INFO Cola: +13 repos nuevos para 'python cli tool' (pág. 1)
+2026-12-17 15:50:14,971 INFO === Ciclo 2 (modo real) ===
+2026-12-17 15:50:22,174 INFO === Ciclo 3 (modo real) ===
+2026-12-17 15:50:38,226 INFO === Ciclo 4 (modo real) ===
+2026-12-17 15:50:43,783 INFO === Ciclo 5 (modo real) ===
+2026-12-17 15:50:49,323 INFO === Ciclo 6 (modo real) ===
+2026-12-17 15:50:58,035 INFO === Ciclo 7 (modo real) ===
+2026-12-17 15:51:03,429 INFO === Ciclo 8 (modo real) ===
+2026-12-17 15:51:34,558 INFO === Ciclo 9 (modo real) ===
+2026-12-17 15:51:41,314 INFO === Ciclo 10 (modo real) ===
+2026-12-17 15:51:47,327 INFO === Ciclo 11 (modo real) ===
+2026-12-17 15:51:53,135 INFO === Ciclo 12 (modo real) ===
+2026-12-17 15:51:54,132 INFO Cola: +12 repos nuevos para 'web scraping python' (pág. 1)
+2026-12-17 15:52:05,317 INFO === Ciclo 13 (modo real) ===
+2026-12-17 15:52:12,917 INFO === Ciclo 14 (modo real) ===
+2026-12-17 15:52:18,711 INFO === Ciclo 15 (modo real) ===
+2026-12-17 15:52:25,406 INFO === Ciclo 16 (modo real) ===
+2026-12-17 15:52:32,289 INFO === Ciclo 17 (modo real) ===
+2026-12-17 15:52:37,894 INFO === Ciclo 18 (modo real) ===
+2026-12-17 15:52:43,709 INFO === Ciclo 19 (modo real) ===
+2026-12-17 15:52:46,349 WARNING No se pudo preparar el venv (CalledProcessError); se usa el intérprete base
+2026-12-17 15:52:51,657 INFO === Ciclo 20 (modo real) ===
+2026-12-17 15:53:01,621 INFO Agente detenido limpiamente en el ciclo 20
