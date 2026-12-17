@@ -1,0 +1,99 @@
+name: Agente educativo
+
+# Corre cada 6 horas (y a mano desde la pestaña Actions). Gratis en repositorios públicos.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      ciclos:
+        description: "Ciclos a ejecutar en esta sesión"
+        default: "40"
+
+# Nunca dos ejecuciones a la vez: protege la base de datos de estado
+concurrency:
+  group: agente
+  cancel-in-progress: false
+
+jobs:
+  estudiar:
+    # AQUÍ SE EJECUTA CÓDIGO AJENO: este job solo tiene permisos de lectura y no hace push.
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no deja el token dentro de .git/config
+
+      - name: Recuperar estado anterior (rama "estado", si existe)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: estado
+          path: data
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar herramientas (pytest, Pillow y ffmpeg, gratis)
+        run: |
+          pip install pytest pillow
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Ejecutar pruebas del propio agente
+        run: python -m unittest discover -s tests
+
+      - name: Ejecutar el agente
+        env:
+          AGENTE_HOME: ${{ github.workspace }}/data
+          GITHUB_TOKEN: ${{ github.token }}   # solo lectura; sube el límite de la API de búsqueda
+        run: |
+          python agente_ia/agent.py --real --execute-untrusted --install-deps \
+            --cycles "${{ github.event.inputs.ciclos || '40' }}" --sleep 5
+
+      - name: Empaquetar estado (sin temporales)
+        run: |
+          rm -rf data/.git data/repos_tmp data/sandbox data/salidas/video
+          tar -czf estado.tgz -C data .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: estado
+          path: estado.tgz
+          retention-days: 2
+
+  guardar:
+    # Este job NO ejecuta código ajeno; solo publica el estado en la rama "estado".
+    needs: estudiar
+    if: always() && needs.estudiar.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: estado
+          path: ${{ runner.temp }}/in
+
+      - name: Publicar en la rama estado
+        run: |
+          mkdir -p "$RUNNER_TEMP/estado" && tar -xzf "$RUNNER_TEMP/in/estado.tgz" -C "$RUNNER_TEMP/estado"
+          git config user.name "agente-bot"
+          git config user.email "agente-bot@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin estado >/dev/null 2>&1; then
+            git fetch origin estado && git checkout -B estado origin/estado
+          else
+            git checkout --orphan estado
+          fi
+          git rm -rfq . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$RUNNER_TEMP/estado/." .
+          git add -A
+          git diff --cached --quiet || git commit -qm "Estado del agente $(date -u +%F\ %H:%M)"
+          git push origin estado

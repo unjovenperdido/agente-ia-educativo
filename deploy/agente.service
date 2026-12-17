@@ -1,0 +1,21 @@
+# Alternativa local (Linux Mint): servicio de usuario que reinicia el agente si muere.
+# Instalar:
+#   mkdir -p ~/.config/systemd/user && cp deploy/agente.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now agente
+#   journalctl --user -u agente -f
+# Opcional: guarda GITHUB_TOKEN=... en ~/.agente.env (chmod 600)
+# Este servicio NO ejecuta código ajeno (falta --execute-untrusted a propósito).
+[Unit]
+Description=Agente IA educativo
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/agente-ia-educativo/agente_ia
+ExecStart=/usr/bin/python3 agent.py --real
+Environment=AGENTE_HOME=%h/agente_ia_data
+EnvironmentFile=-%h/.agente.env
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

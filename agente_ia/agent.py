@@ -1,0 +1,258 @@
+"""Bucle principal del agente autónomo (un solo controlador).
+
+Uso:
+    python agent.py --simulate --cycles 6        # prueba segura, sin red
+    python agent.py --real --execute-untrusted   # modo real (hazlo dentro de una VM/contenedor)
+Detener: Ctrl+C o SIGTERM (termina el ciclo actual y guarda el estado).
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import random
+import re
+import shutil
+import signal
+import sys
+import tempfile
+import time
+import importlib.util
+from pathlib import Path
+
+from analyzer import analyze_repo
+from capabilities import run_capabilities
+from config import Config
+from dashboard import write_status
+from db import DB
+from deps import prepare_python
+from github_client import GitHubClient
+from journal import write_cycle, write_repo_note
+from sandbox import run as sandbox_run
+from scoring import passes_hard_filters, score_repo
+
+SMOKE = r'''
+import importlib, pathlib, sys
+root = pathlib.Path(".").resolve(); bad = 0
+names = [p.name for p in root.iterdir() if p.is_dir() and (p / "__init__.py").exists() and not p.name.startswith("test")]
+names += [p.stem for p in root.glob("*.py") if not p.stem.startswith("test") and p.stem != "setup"]
+if not names:
+    print("nada que importar"); sys.exit(0)
+for n in names:
+    try:
+        importlib.import_module(n + (".core" if (root / n / "core.py").exists() else "")); print("ok", n)
+    except BaseException as e:
+        bad += 1; print("FALLO", n, type(e).__name__, e, file=sys.stderr)
+sys.exit(1 if bad else 0)
+'''
+
+PY = sys.executable
+
+
+# ----------------------------------------------------------------------------- estrategias de prueba
+def _has_tests(root: Path) -> bool:
+    return any(root.rglob("test*.py")) or any(root.rglob("*_test.py"))
+
+# nombre -> (¿aplica a este repo?, constructor del comando dado el intérprete a usar)
+STRATEGIES = {
+    "unittest":     (lambda r: _has_tests(r), lambda py: [py, "-m", "unittest", "discover", "-s", ".", "-p", "test*.py"]),
+    "pytest":       (lambda r: _has_tests(r) and importlib.util.find_spec("pytest") is not None,
+                     lambda py: [py, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider"]),
+    "compileall":   (lambda r: True, lambda py: [py, "-m", "compileall", "-q", "."]),
+    "import_smoke": (lambda r: True, lambda py: [py, "-c", SMOKE]),
+}
+
+
+STRENGTH = {"unittest": 1.0, "pytest": 1.0, "import_smoke": 0.7, "compileall": 0.3}
+
+
+def pick_strategy(db: DB, cfg: Config, root: Path, tried: set[str]) -> str | None:
+    """Bandido epsilon-greedy: casi siempre la estrategia con mejor historial, a veces explora."""
+    options = [s for s, (ok, _) in STRATEGIES.items() if s not in tried and ok(root)]
+    if not options:
+        return None
+    if random.random() < cfg.epsilon:
+        return random.choice(options)
+    stats = db.strategy_stats()
+    # Se pondera por la "fuerza" de la prueba: evita preferir siempre la más fácil de aprobar
+    rate = lambda s: STRENGTH[s] * (stats.get(s, (0, 0))[0] + 1) / (stats.get(s, (0, 0))[1] + 2)
+    return max(options, key=rate)
+
+
+def classify(res) -> tuple[str, str]:
+    """Convierte un fallo técnico en una lección en lenguaje claro."""
+    text = res.stderr + res.stdout
+    if res.timed_out:
+        return "timeout", (f"Superó {res.duration}s: probablemente un bucle infinito, espera de entrada "
+                           "del usuario o proceso demasiado lento.")
+    m = re.search(r"No module named '([\w\.]+)'", text)
+    if m:
+        return "dependencias", (f"Falta el módulo '{m.group(1)}'. El repo requiere instalar dependencias "
+                                "(requirements.txt/pyproject). Sin red no se instalan: se probó con un stub.")
+    if "SyntaxError" in text:
+        return "sintaxis", "Error de sintaxis: posible versión de Python distinta a la que espera el repo."
+    if "AssertionError" in text or "FAIL" in text:
+        return "pruebas", "Una prueba falló: el comportamiento no coincide con lo esperado (bug o versión distinta)."
+    return "desconocido", "Fallo no clasificado; revisar la salida guardada en el historial de experimentos."
+
+
+def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: Path) -> list[dict]:
+    """Prueba estrategias en una copia aislada; corrige y reintenta (p. ej. módulos faltantes)."""
+    work = Path(tempfile.mkdtemp(dir=cfg.sandbox_dir))
+    root, stubs = work / "repo", work / "_stubs"
+    shutil.copytree(repo_dir, root)
+    stubs.mkdir()
+    py = prepare_python(cfg, root, log)  # venv del repo si install_deps está activo
+    results, tried = [], set()
+    try:
+        for _ in range(cfg.max_attempts):
+            strat = pick_strategy(db, cfg, root, tried)
+            if not strat:
+                break
+            tried.add(strat)
+            cmd = STRATEGIES[strat][1](py)
+            res = sandbox_run(cmd, root, cfg, [stubs])
+            outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
+            db.log_experiment(cycle, name, strat, " ".join(cmd[:4]), res, outcome)
+            results.append({"strategy": strat, "outcome": outcome, "duration": res.duration})
+
+            # Corrección iterativa: si falta un módulo, crea un stub y reintenta (máx. 2 veces)
+            for _fix in range(2):
+                m = re.search(r"No module named '([\w]+)", res.stderr + res.stdout)
+                if outcome != "fail" or not m:
+                    break
+                (stubs / f"{m.group(1)}.py").write_text("# stub creado por el agente\n")
+                res = sandbox_run(cmd, root, cfg, [stubs])
+                outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
+                db.log_experiment(cycle, name, strat + "+stub", " ".join(cmd[:4]), res, outcome)
+                results.append({"strategy": strat + "+stub", "outcome": outcome, "duration": res.duration})
+                db.add_lesson(cycle, name, "correccion",
+                              f"Se creó un stub para '{m.group(1)}' y se reintentó: resultado {outcome}.")
+
+            if outcome == "ok":
+                db.add_lesson(cycle, name, "exito", f"La estrategia '{strat}' pasó (fuerza {STRENGTH[strat]}).")
+                if STRENGTH[strat] >= 0.7:  # una prueba débil (solo compilar) no basta para dar por validado el repo
+                    break
+                continue
+            cat, text = classify(res)
+            db.add_lesson(cycle, name, cat, text)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return results
+
+
+# ----------------------------------------------------------------------------- utilidades
+def dir_size_mb(path: Path) -> float:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) / 2**20
+
+
+def enforce_disk_budget(cfg: Config, log) -> None:
+    """Los repos temporales se borran siempre; si aun así se supera el presupuesto, se limpian salidas viejas."""
+    for d in (cfg.repos_dir, cfg.sandbox_dir):
+        for child in d.iterdir():
+            shutil.rmtree(child, ignore_errors=True) if child.is_dir() else child.unlink(missing_ok=True)
+    if dir_size_mb(cfg.base_dir) > cfg.max_disk_mb:
+        log.warning("Presupuesto de disco superado: borrando imágenes antiguas")
+        for p in sorted((cfg.outputs_dir / "imagenes").glob("*.png"))[:-5]:
+            p.unlink(missing_ok=True)
+
+
+def refill_queue(cfg: Config, db: DB, gh: GitHubClient, topic: str, log) -> int:
+    page = int(db.kv_get(f"page:{topic}", 1))
+    added = 0
+    for r in gh.search(topic, page):
+        if passes_hard_filters(r, cfg) and db.add_repo(r, score_repo(r, topic, cfg)):
+            added += 1
+    db.kv_set(f"page:{topic}", page + 1 if page < 10 else 1)  # GitHub limita la búsqueda a ~1000 resultados
+    log.info("Cola: +%d repos nuevos para '%s' (pág. %d)", added, topic, page)
+    return added
+
+
+# ----------------------------------------------------------------------------- un ciclo
+def run_cycle(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int) -> None:
+    topic = cfg.topics[cycle % len(cfg.topics)]
+    summary: list[str] = []
+
+    if db.pending_count() < cfg.queue_low_water:
+        summary.append(f"Búsqueda en GitHub: +{refill_queue(cfg, db, gh, topic, log)} repos candidatos")
+
+    repo = db.next_pending()
+    if repo is None:
+        summary.append("Cola vacía: nada que estudiar este ciclo")
+    else:
+        name = repo["full_name"]
+        db.set_status(name, "working")  # checkpoint: si el proceso muere, recover() lo reencola
+        dest = cfg.repos_dir / name.replace("/", "__")
+        try:
+            gh.fetch(repo, dest)
+            analysis = analyze_repo(dest)
+            if cfg.simulate or cfg.execute_untrusted:
+                experiments = trial_and_error(cfg, db, log, cycle, name, dest)
+            else:
+                experiments = []
+                db.add_lesson(cycle, name, "seguridad", "Ejecución omitida: activa --execute-untrusted dentro de una VM.")
+            write_repo_note(cfg, repo, analysis, experiments, db.lessons_for(name, cycle))
+            db.set_status(name, "done", analysis["calidad"])
+            ok = sum(e["outcome"] == "ok" for e in experiments)
+            summary.append(f"Estudiado {name} (puntuación {repo['score']}, calidad {analysis['calidad']}); "
+                           f"experimentos: {len(experiments)}, exitosos: {ok}")
+        except Exception as e:
+            log.exception("Fallo con %s", name)
+            db.set_status(name, "failed")
+            db.add_lesson(cycle, name, "error_agente", f"{type(e).__name__}: {e}")
+            summary.append(f"Fallo procesando {name}: {type(e).__name__}")
+        finally:
+            shutil.rmtree(dest, ignore_errors=True)  # libera disco: el conocimiento queda en Markdown/SQLite
+
+    if cycle % cfg.capability_every == 0:
+        summary += run_capabilities(cfg, db, cycle, log)
+    enforce_disk_budget(cfg, log)
+    write_cycle(cfg, cycle, topic, summary)
+    write_status(cfg, db)
+
+
+# ----------------------------------------------------------------------------- bucle infinito
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--simulate", action="store_true", default=True)
+    mode.add_argument("--real", action="store_true")
+    ap.add_argument("--execute-untrusted", action="store_true")
+    ap.add_argument("--install-deps", action="store_true", help="venv por repo con requirements.txt (solo wheels)")
+    ap.add_argument("--cycles", type=int, default=None, help="Ciclos a ejecutar en esta sesión (omitir = infinito)")
+    ap.add_argument("--home", type=Path, default=None)
+    ap.add_argument("--sleep", type=float, default=None)
+    a = ap.parse_args()
+
+    cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps)
+    if a.home: cfg.base_dir = a.home.expanduser()
+    if a.sleep is not None: cfg.cycle_sleep_s = a.sleep
+    cfg.ensure_dirs()
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=[logging.StreamHandler(), logging.FileHandler(cfg.base_dir / "agente.log")])
+    log = logging.getLogger("agente")
+    db, gh = DB(cfg.db_path), GitHubClient(cfg, log)
+    log.info("Reencolados tras reinicio: %d", db.recover())
+
+    stop = {"flag": False}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.update(flag=True))
+
+    done = 0
+    while not stop["flag"] and (a.cycles is None or done < a.cycles):
+        cycle = int(db.kv_get("cycle", 0)) + 1
+        log.info("=== Ciclo %d (modo %s) ===", cycle, "simulación" if cfg.simulate else "real")
+        try:
+            run_cycle(cfg, db, gh, log, cycle)
+        except Exception:
+            log.exception("Error inesperado en el ciclo; el agente continúa")
+        db.kv_set("cycle", cycle)  # checkpoint al final de cada ciclo
+        done += 1
+        for _ in range(int(cfg.cycle_sleep_s * 10)):  # espera interrumpible
+            if stop["flag"]: break
+            time.sleep(0.1)
+    log.info("Agente detenido limpiamente en el ciclo %s", db.kv_get("cycle"))
+
+
+if __name__ == "__main__":
+    main()

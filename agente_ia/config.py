@@ -1,0 +1,73 @@
+"""Configuración central. Todo lo ajustable vive aquí."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class Config:
+    # --- Rutas (todo el estado vive bajo base_dir) ---
+    base_dir: Path = field(
+        default_factory=lambda: Path(os.environ.get("AGENTE_HOME", "~/agente_ia_data")).expanduser()
+    )
+
+    # --- Modos de seguridad ---
+    simulate: bool = True            # True = repos y respuestas de GitHub falsos (sin red)
+    execute_untrusted: bool = False  # En modo real, ejecutar código ajeno solo si lo activas
+    use_bwrap: bool = False          # Aislamiento extra con bubblewrap (sudo apt install bubblewrap)
+
+    # --- GitHub (API gratuita: 60 req/h sin token, 5000 req/h con token gratuito) ---
+    github_token: str | None = field(default_factory=lambda: os.environ.get("GITHUB_TOKEN"))
+    topics: list[str] = field(
+        default_factory=lambda: ["python cli tool", "web scraping python", "task automation python"]
+    )
+    min_stars: int = 200
+    max_age_days: int = 365
+    allowed_licenses: tuple = (
+        "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MPL-2.0", "Unlicense", "GPL-3.0",
+    )
+    max_repo_mb: int = 50
+    http_retries: int = 4            # Reintentos con espera creciente ante fallos de red/5xx
+    max_rate_wait_s: int = 300       # Espera máxima por límite de peticiones (en la nube no conviene más)
+    install_deps: bool = False       # Crear un venv por repo e instalar requirements.txt (solo wheels)
+
+    # --- Almacenamiento ---
+    max_disk_mb: int = 1024          # Presupuesto total de disco del agente
+
+    # --- Bucle ---
+    queue_low_water: int = 3         # Si hay menos repos pendientes, busca más
+    cycle_sleep_s: float = 2.0
+    max_attempts: int = 4            # Estrategias de prueba por repo
+
+    # --- Sandbox ---
+    sandbox_timeout_s: int = 20
+    sandbox_mem_mb: int = 1024
+    epsilon: float = 0.2             # Probabilidad de explorar una estrategia al azar
+
+    # --- Expansión de capacidades ---
+    stage2_after: int = 5            # Repos analizados para desbloquear imágenes
+    stage3_after: int = 10           # Repos analizados para desbloquear video
+    capability_every: int = 3        # Cada cuántos ciclos se ejecutan las capacidades
+
+    # --- LLM local opcional (Ollama es gratis) ---
+    ollama_model: str | None = field(default_factory=lambda: os.environ.get("OLLAMA_MODEL"))
+
+    @property
+    def db_path(self) -> Path: return self.base_dir / "estado.sqlite3"
+    @property
+    def repos_dir(self) -> Path: return self.base_dir / "repos_tmp"
+    @property
+    def sandbox_dir(self) -> Path: return self.base_dir / "sandbox"
+    @property
+    def knowledge_dir(self) -> Path: return self.base_dir / "conocimiento"
+    @property
+    def journal_dir(self) -> Path: return self.base_dir / "diario"
+    @property
+    def outputs_dir(self) -> Path: return self.base_dir / "salidas"
+
+    def ensure_dirs(self) -> None:
+        for d in (self.base_dir, self.repos_dir, self.sandbox_dir, self.knowledge_dir,
+                  self.journal_dir, self.outputs_dir / "imagenes", self.outputs_dir / "video"):
+            d.mkdir(parents=True, exist_ok=True)
