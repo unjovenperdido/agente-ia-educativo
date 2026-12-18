@@ -1,6 +1,7 @@
 """Persistencia en SQLite: un solo archivo, sobrevive a reinicios y apagones."""
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 from pathlib import Path
@@ -23,6 +24,11 @@ CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS topics(
     name TEXT PRIMARY KEY, pulls INTEGER DEFAULT 0, reward REAL DEFAULT 0,
     origin TEXT, added_ts REAL);              -- origin: semilla | curiosidad
+CREATE TABLE IF NOT EXISTS traces(            -- trayectorias de decisión (idea de OpenJarvis: aprender de trazas locales)
+    id INTEGER PRIMARY KEY AUTOINCREMENT, cycle INTEGER, repo TEXT, kind TEXT, data TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS skills(            -- habilidades aprendidas y reutilizables
+    name TEXT PRIMARY KEY, kind TEXT, arg TEXT, wins INTEGER DEFAULT 0, uses INTEGER DEFAULT 0,
+    promoted INTEGER DEFAULT 0, created_ts REAL);
 CREATE TABLE IF NOT EXISTS metrics(           -- eficiencia por ciclo (idea de OpenJarvis: coste como métrica de primer nivel)
     cycle INTEGER PRIMARY KEY, seconds REAL, sandbox_seconds REAL, disk_mb REAL,
     repos_done INTEGER, api_calls INTEGER);
@@ -64,6 +70,34 @@ class DB:
     def bump_topic(self, name: str, pulls: int = 0, reward: float = 0.0) -> None:
         with self.conn:
             self.conn.execute("UPDATE topics SET pulls=pulls+?, reward=reward+? WHERE name=?", (pulls, reward, name))
+
+    # ---- trazas y habilidades ----
+    def log_trace(self, cycle: int, repo: str, kind: str, data: dict) -> None:
+        with self.conn:
+            self.conn.execute("INSERT INTO traces(cycle,repo,kind,data,ts) VALUES(?,?,?,?,?)",
+                              (cycle, repo, kind, json.dumps(data, ensure_ascii=False)[:2000], time.time()))
+
+    def skill_win(self, name: str, kind: str, arg: str, promote_at: int = 2) -> bool:
+        """Registra un éxito. Devuelve True si la habilidad acaba de ser promovida."""
+        with self.conn:
+            self.conn.execute("INSERT OR IGNORE INTO skills(name,kind,arg,created_ts) VALUES(?,?,?,?)",
+                              (name, kind, arg, time.time()))
+            self.conn.execute("UPDATE skills SET wins=wins+1, uses=uses+1 WHERE name=?", (name,))
+            row = self.conn.execute("SELECT wins, promoted FROM skills WHERE name=?", (name,)).fetchone()
+            if row["wins"] >= promote_at and not row["promoted"]:
+                self.conn.execute("UPDATE skills SET promoted=1 WHERE name=?", (name,))
+                return True
+        return False
+
+    def skill_use(self, name: str, success: bool) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE skills SET uses=uses+1, wins=wins+? WHERE name=?", (int(success), name))
+
+    def promoted_skills(self, kind: str):
+        return self.conn.execute("SELECT * FROM skills WHERE promoted=1 AND kind=?", (kind,)).fetchall()
+
+    def skill_rows(self):
+        return self.conn.execute("SELECT * FROM skills ORDER BY wins DESC").fetchall()
 
     # ---- métricas ----
     def log_metrics(self, cycle, seconds, sandbox_seconds, disk_mb, repos_done, api_calls) -> None:

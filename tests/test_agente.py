@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agente_ia"))
 
 import agent  # noqa: E402
 from analyzer import analyze_repo  # noqa: E402
+from bench import report as bench_report  # noqa: E402
 from config import Config  # noqa: E402
 from db import DB  # noqa: E402
 from github_client import GitHubClient  # noqa: E402
@@ -200,6 +201,52 @@ class TestAprendizajeEnElCiclo(unittest.TestCase):
             self.assertTrue(recall(db, "estrategia pasó fuerza"))   # las lecciones quedaron indexadas
             notas = "".join(p.read_text() for p in cfg.knowledge_dir.glob("*.md"))
             self.assertIn("Recuerdos relacionados", notas)          # algún repo se conectó con recuerdos previos
+
+
+class TestHabilidades(unittest.TestCase):
+    def test_se_promueve_tras_dos_exitos_y_escribe_skill_md(self):
+        from skills import record_stub_win
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            record_stub_win(cfg, db, "foo", LOG)
+            self.assertEqual(db.promoted_skills("stub"), [])          # 1 éxito: en observación
+            record_stub_win(cfg, db, "foo", LOG)
+            self.assertEqual([s["arg"] for s in db.promoted_skills("stub")], ["foo"])
+            md = (cfg.base_dir / "skills" / "stub-foo" / "SKILL.md").read_text()
+            self.assertIn("name: stub-foo", md)
+
+    def test_solo_se_aplica_si_el_repo_importa_el_modulo(self):
+        from skills import apply_skills, record_stub_win
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            for _ in range(2):
+                record_stub_win(cfg, db, "foo", LOG)
+            repo, stubs = Path(tmp) / "repo", Path(tmp) / "stubs"
+            repo.mkdir(); stubs.mkdir()
+            (repo / "a.py").write_text("import os\n")
+            self.assertEqual(apply_skills(db, repo, stubs, 1, "x/y"), [])      # no lo importa
+            (repo / "a.py").write_text("import os\nimport foo\n")
+            self.assertEqual(apply_skills(db, repo, stubs, 1, "x/y"), ["stub-foo"])
+            self.assertTrue((stubs / "foo.py").exists())
+
+    def test_la_habilidad_reduce_los_experimentos_en_el_ciclo_real(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db, gh = DB(cfg.db_path), GitHubClient(cfg, LOG)
+            for c in range(1, 41):
+                agent.run_cycle(cfg, db, gh, LOG, c)
+            n = lambda repo: db.conn.execute("SELECT COUNT(*) FROM experiments WHERE repo=?", (repo,)).fetchone()[0]
+            aplicadas = {r[0] for r in db.conn.execute("SELECT repo FROM traces WHERE kind='skill_aplicada'")}
+            self.assertGreaterEqual(len(aplicadas), 3)
+            self.assertTrue(all(n(r) == 1 for r in aplicadas))     # pasan al primer intento
+            self.assertIn("Efecto directo de las habilidades", bench_report(cfg, db))
+
+    def test_bench_pide_mas_datos_si_hay_pocos_repos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            self.assertIn("pocos repos", bench_report(cfg, DB(cfg.db_path)))
 
 
 class TestDoctor(unittest.TestCase):

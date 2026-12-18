@@ -21,6 +21,7 @@ from pathlib import Path
 
 from analyzer import analyze_repo
 from capabilities import run_capabilities
+from bench import report as bench_report
 from config import STRENGTH, Config
 from dashboard import write_status
 from db import DB
@@ -28,6 +29,7 @@ from deps import prepare_python
 from digest import write_playbook
 from memory import ask, recall
 from planner import adapt, plan
+from skills import apply_skills, record_stub_win
 from topics import derive_topics, pick_topic, reward_for, seed
 from github_client import GitHubClient
 from journal import write_cycle, write_repo_note
@@ -104,17 +106,23 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
     stubs.mkdir()
     py = prepare_python(cfg, root, log)  # venv del repo si install_deps está activo
     results, tried = [], set()
+    applied = apply_skills(db, root, stubs, cycle, name)  # habilidades aprendidas, antes de probar
     try:
         for _ in range(cfg.max_attempts):
             strat = pick_strategy(db, cfg, root, tried)
             if not strat:
                 break
             tried.add(strat)
+            db.log_trace(cycle, name, "decision", {"estrategia": strat, "epsilon": cfg.epsilon,
+                                                  "habilidades": applied})
             cmd = STRATEGIES[strat][1](py)
             res = sandbox_run(cmd, root, cfg, [stubs])
             outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
             db.log_experiment(cycle, name, strat, " ".join(cmd[:4]), res, outcome)
             results.append({"strategy": strat, "outcome": outcome, "duration": res.duration})
+            if applied and len(results) == 1:  # primer intento: ¿sirvieron las habilidades aplicadas?
+                for sk in applied:
+                    db.skill_use(sk, outcome == "ok")
 
             # Corrección iterativa: si falta un módulo, crea un stub y reintenta (máx. 2 veces)
             for _fix in range(2):
@@ -126,6 +134,9 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
                 outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
                 db.log_experiment(cycle, name, strat + "+stub", " ".join(cmd[:4]), res, outcome)
                 results.append({"strategy": strat + "+stub", "outcome": outcome, "duration": res.duration})
+                db.log_trace(cycle, name, "correccion", {"modulo": m.group(1), "resultado": outcome})
+                if outcome == "ok":
+                    record_stub_win(cfg, db, m.group(1), log)  # el arreglo funcionó: suma a la habilidad
                 db.add_lesson(cycle, name, "correccion",
                               f"Se creó un stub para '{m.group(1)}' y se reintentó: resultado {outcome}.")
 
@@ -285,6 +296,7 @@ def main() -> None:
     ap.add_argument("--cycles", type=int, default=None, help="Ciclos a ejecutar en esta sesión (omitir = infinito)")
     ap.add_argument("--home", type=Path, default=None)
     ap.add_argument("--ask", metavar="PREGUNTA", help="Pregunta a la memoria del agente y sale")
+    ap.add_argument("--bench", action="store_true", help="Informe: ¿mejora el agente con la experiencia? y sale")
     ap.add_argument("--doctor", action="store_true", help="Diagnóstico del entorno y sale")
     ap.add_argument("--sleep", type=float, default=None)
     a = ap.parse_args()
@@ -297,6 +309,9 @@ def main() -> None:
     if a.doctor:
         for nombre, ok, nota in doctor(cfg):
             print(f"[{'OK' if ok else '--'}] {nombre}: {nota}")
+        return
+    if a.bench:
+        print(bench_report(cfg, DB(cfg.db_path)))
         return
     if a.ask:
         print(ask(cfg, DB(cfg.db_path), a.ask))

@@ -27,6 +27,11 @@ def write_status(cfg: Config, db: DB) -> None:
     L += ["", "## Temas (búsquedas · rendimiento por búsqueda)"]
     for r in q("SELECT name, pulls, reward, origin FROM topics ORDER BY reward * 1.0 / MAX(pulls,1) DESC LIMIT 8"):
         L.append(f"- {r['name']} ({r['origin']}): {r['pulls']} búsquedas · {r['reward'] / max(r['pulls'], 1):.2f}")
+    sk = db.skill_rows()
+    if sk:
+        L += ["", "## Habilidades aprendidas"] + [
+            f"- {s['name']}: {s['wins']} éxitos / {s['uses']} usos ({'promovida' if s['promoted'] else 'en observación'})"
+            for s in sk[:8]]
     L += ["", "## Últimos repos estudiados"]
     for r in q("SELECT full_name, score, quality FROM repos WHERE status='done' ORDER BY done_ts DESC LIMIT 5"):
         L.append(f"- {r['full_name']} (puntuación {r['score']}, calidad {r['quality']})")

@@ -25,12 +25,16 @@ de agentes locales. De él se adaptaron estas ideas, sin dependencias de pago:
 | Curiosidad | De los repos buenos deduce temas nuevos (`python <librería>`) |
 | Eficiencia como métrica | Tiempo, sandbox, disco y peticiones por ciclo en `STATUS.md` |
 | Skills aprendidas | `PLAYBOOK.md`: reglas y estrategias destiladas de su propia experiencia |
+| Trazas de decisión | Tabla `traces`: qué estrategia eligió, con qué `epsilon` y qué habilidades aplicó |
+| Skills que se generan solas | Un arreglo que funciona 2 veces se promueve a `skills/<nombre>/SKILL.md` y se aplica de antemano |
+| `jarvis bench` | `python agente_ia/agent.py --bench`: ¿mejora con la experiencia? |
 | `jarvis doctor` | `python agente_ia/agent.py --doctor` |
 | Motor de inferencia intercambiable | Ollama (`OLLAMA_MODEL`) o cualquier servidor compatible con OpenAI (`LLM_BASE_URL`) |
 
 ```bash
 python3 agente_ia/agent.py --doctor                          # qué puede hacer tu equipo
 python3 agente_ia/agent.py --ask "cómo manejar timeouts"     # consulta a su memoria
+python3 agente_ia/agent.py --bench                           # informe de progreso
 ```
 
 ## Puesta en marcha (5 minutos)
