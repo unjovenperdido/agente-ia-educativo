@@ -91,3 +91,48 @@ shutil.Error: [('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/
 2026-12-18 04:51:52,754 INFO === Ciclo 60 (modo real) ===
 2026-12-18 04:51:53,150 INFO Cola: +2 repos nuevos para 'python tox' (pág. 1)
 2026-12-18 04:51:59,868 INFO Agente detenido limpiamente en el ciclo 60
+2026-12-18 15:47:11,049 INFO Reencolados tras reinicio: 0
+2026-12-18 15:47:11,049 INFO === Ciclo 61 (modo real) ===
+2026-12-18 15:47:25,060 INFO Dependencias instaladas: 9
+2026-12-18 15:47:30,270 INFO === Ciclo 62 (modo real) ===
+2026-12-18 15:47:31,530 INFO Cola: +14 repos nuevos para 'python textual' (pág. 1)
+2026-12-18 15:47:55,262 INFO Dependencias instaladas: 21
+2026-12-18 15:48:00,486 INFO === Ciclo 63 (modo real) ===
+2026-12-18 15:48:14,932 INFO Dependencias instaladas: 11
+2026-12-18 15:48:20,651 INFO === Ciclo 64 (modo real) ===
+2026-12-18 15:48:37,223 WARNING Instalación por lotes fallida; una a una: 12 de 13
+2026-12-18 15:48:43,638 INFO === Ciclo 65 (modo real) ===
+2026-12-18 15:49:10,684 INFO Dependencias instaladas: 17
+2026-12-18 15:49:15,932 INFO === Ciclo 66 (modo real) ===
+2026-12-18 15:49:40,991 INFO Dependencias instaladas: 29
+2026-12-18 15:49:46,461 INFO === Ciclo 67 (modo real) ===
+2026-12-18 15:50:28,105 INFO Dependencias instaladas: 27
+2026-12-18 15:50:33,946 INFO === Ciclo 68 (modo real) ===
+2026-12-18 15:50:56,587 INFO Dependencias instaladas: 25
+2026-12-18 15:51:01,872 INFO === Ciclo 69 (modo real) ===
+2026-12-18 15:51:09,108 INFO Dependencias instaladas: 4
+2026-12-18 15:51:14,712 INFO === Ciclo 70 (modo real) ===
+2026-12-18 15:51:30,837 INFO Dependencias instaladas: 29
+2026-12-18 15:51:36,009 INFO === Ciclo 71 (modo real) ===
+2026-12-18 15:51:43,003 WARNING Plugin bandit: salida no interpretable (JSONDecodeError)
+2026-12-18 15:51:54,002 INFO Dependencias instaladas: 7
+2026-12-18 15:51:59,179 INFO === Ciclo 72 (modo real) ===
+2026-12-18 15:52:08,069 INFO Dependencias instaladas: 6
+2026-12-18 15:52:13,506 INFO === Ciclo 73 (modo real) ===
+2026-12-18 15:52:35,670 INFO Dependencias instaladas: 22
+2026-12-18 15:52:40,939 INFO === Ciclo 74 (modo real) ===
+2026-12-18 15:52:59,583 INFO Dependencias instaladas: 22
+2026-12-18 15:53:04,907 INFO === Ciclo 75 (modo real) ===
+2026-12-18 15:53:35,170 INFO Dependencias instaladas: 25
+2026-12-18 15:53:42,297 INFO === Ciclo 76 (modo real) ===
+2026-12-18 15:53:43,541 INFO Cola: +6 repos nuevos para 'python typer' (pág. 1)
+2026-12-18 15:53:57,505 INFO Dependencias instaladas: 16
+2026-12-18 15:54:02,771 INFO === Ciclo 77 (modo real) ===
+2026-12-18 15:54:08,152 INFO Dependencias instaladas: 2
+2026-12-18 15:54:13,239 INFO === Ciclo 78 (modo real) ===
+2026-12-18 15:54:25,604 INFO Dependencias instaladas: 2
+2026-12-18 15:54:35,929 INFO === Ciclo 79 (modo real) ===
+2026-12-18 15:54:39,995 WARNING Plugin ruff: salida no interpretable (JSONDecodeError)
+2026-12-18 15:56:34,878 INFO Dependencias instaladas: 8
+2026-12-18 15:56:42,379 INFO === Ciclo 80 (modo real) ===
+2026-12-18 15:56:50,516 INFO Agente detenido limpiamente en el ciclo 80
