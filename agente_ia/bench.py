@@ -57,7 +57,7 @@ def report(cfg: Config, db: DB) -> str:
     skills = db.skill_rows()
     L += ["", "## Habilidades aprendidas", ""]
     L += [f"- `{s['name']}`: {s['wins']} éxitos en {s['uses']} usos "
-          f"({'promovida' if s['promoted'] else 'en observación'})" for s in skills] or ["- Ninguna todavía."]
+          f"({ {1: 'promovida', 0: 'en observación', -1: 'retirada'}[s['promoted']] })" for s in skills] or ["- Ninguna todavía."]
     n_tr = db.conn.execute("SELECT COUNT(*) c FROM traces").fetchone()["c"]
     L += ["", f"Trazas de decisión registradas: {n_tr}"]
     return "\n".join(L)

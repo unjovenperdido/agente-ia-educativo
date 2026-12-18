@@ -26,10 +26,12 @@ from config import STRENGTH, Config
 from dashboard import write_status
 from db import DB
 from deps import prepare_python
+from fixer import try_llm_fix
 from digest import write_playbook
 from memory import ask, recall
 from planner import adapt, plan
-from skills import apply_skills, record_stub_win
+from plugins import TOOLS, run_tools
+from skills import apply_skills, record_stub_win, retire_skill_file
 from topics import derive_topics, pick_topic, reward_for, seed
 from github_client import GitHubClient
 from journal import write_cycle, write_repo_note
@@ -107,6 +109,7 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
     py = prepare_python(cfg, root, log)  # venv del repo si install_deps está activo
     results, tried = [], set()
     applied = apply_skills(db, root, stubs, cycle, name)  # habilidades aprendidas, antes de probar
+    llm_fixes = 0
     try:
         for _ in range(cfg.max_attempts):
             strat = pick_strategy(db, cfg, root, tried)
@@ -122,7 +125,8 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
             results.append({"strategy": strat, "outcome": outcome, "duration": res.duration})
             if applied and len(results) == 1:  # primer intento: ¿sirvieron las habilidades aplicadas?
                 for sk in applied:
-                    db.skill_use(sk, outcome == "ok")
+                    if db.skill_use(sk, outcome == "ok"):
+                        retire_skill_file(cfg, sk, log)
 
             # Corrección iterativa: si falta un módulo, crea un stub y reintenta (máx. 2 veces)
             for _fix in range(2):
@@ -139,6 +143,14 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
                     record_stub_win(cfg, db, m.group(1), log)  # el arreglo funcionó: suma a la habilidad
                 db.add_lesson(cycle, name, "correccion",
                               f"Se creó un stub para '{m.group(1)}' y se reintentó: resultado {outcome}.")
+
+            # Si una prueba fuerte sigue fallando, el modelo local (si hay) propone un arreglo que se verifica
+            if outcome == "fail" and llm_fixes < cfg.max_llm_fixes and STRENGTH.get(strat, 0) >= 0.7:
+                llm_fixes += 1
+                fixed = try_llm_fix(cfg, db, log, cycle, name, root, cmd, res, strat, [stubs])
+                if fixed:
+                    res, outcome = fixed
+                    results.append({"strategy": strat + "+llm", "outcome": outcome, "duration": res.duration})
 
             if outcome == "ok":
                 db.add_lesson(cycle, name, "exito", f"La estrategia '{strat}' pasó (fuerza {STRENGTH[strat]}).")
@@ -188,6 +200,14 @@ def study_repo(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int, repo) -> 
     try:
         gh.fetch(repo, dest)
         analysis = analyze_repo(dest)
+        analysis["herramientas"] = run_tools(cfg, dest, log)   # ruff, bandit, radon, vulture (las que estén instaladas)
+        for tname, r in analysis["herramientas"].items():
+            if "error" in r:
+                continue
+            if tname == "bandit" and r["alertas"].get("alta", 0):
+                db.add_lesson(cycle, name, "seguridad_codigo", f"bandit encontró {r['alertas']['alta']} problema(s) de severidad alta: {r['resumen']}")
+            if tname == "radon" and r["alertas"].get("max_complejidad", 0) >= 20:
+                db.add_lesson(cycle, name, "complejidad", f"Función con complejidad ciclomática {r['alertas']['max_complejidad']}: difícil de probar y mantener.")
         if cfg.simulate or cfg.execute_untrusted:
             experiments = trial_and_error(cfg, db, log, cycle, name, dest)
         else:
@@ -203,7 +223,7 @@ def study_repo(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int, repo) -> 
 
         # Aprendizaje: recompensa para el tema que originó este repo + temas nuevos por curiosidad
         strong_ok = any(e["outcome"] == "ok" and STRENGTH.get(e["strategy"].split("+")[0], 0) >= 0.7
-                        for e in experiments)
+                        and "+llm" not in e["strategy"] for e in experiments)
         db.bump_topic(repo["topic"], reward=reward_for(analysis["calidad"], strong_ok))
         local = {p.stem for p in dest.glob("*.py")} | {d.name for d in dest.iterdir() if d.is_dir()}
         nuevos = derive_topics(cfg, db, analysis, local)
@@ -279,6 +299,7 @@ def doctor(cfg: Config) -> list[tuple[str, bool, str]]:
         ("Pillow", importlib.util.find_spec("PIL") is not None, "etapa 2: imágenes (pip install pillow)"),
         ("ffmpeg", bool(shutil.which("ffmpeg")), "etapa 3: video (sudo apt install ffmpeg)"),
         ("bubblewrap", bool(shutil.which("bwrap")), "aislamiento extra para ejecutar código ajeno"),
+        *[(f"plugin {t.name}", t.available(), t.what + ("" if t.available() else f" (pip install {t.name})")) for t in TOOLS],
         ("Ollama local", reachable("http://127.0.0.1:11434/api/tags"), "opcional: LLM gratis (ollama.com)"),
         ("Servidor LLM OpenAI-compatible", bool(cfg.llm_base_url) and reachable(cfg.llm_base_url.rstrip("/") + "/models"),
          "opcional: LLM_BASE_URL (llama.cpp, LM Studio...)"),

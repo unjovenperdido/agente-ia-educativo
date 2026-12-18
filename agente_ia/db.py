@@ -89,9 +89,15 @@ class DB:
                 return True
         return False
 
-    def skill_use(self, name: str, success: bool) -> None:
+    def skill_use(self, name: str, success: bool, min_uses: int = 5, min_rate: float = 0.5) -> bool:
+        """Registra un uso. Devuelve True si la habilidad se acaba de retirar por rendir poco."""
         with self.conn:
             self.conn.execute("UPDATE skills SET uses=uses+1, wins=wins+? WHERE name=?", (int(success), name))
+            row = self.conn.execute("SELECT wins, uses, promoted FROM skills WHERE name=?", (name,)).fetchone()
+            if row and row["promoted"] == 1 and row["uses"] >= min_uses and row["wins"] / row["uses"] < min_rate:
+                self.conn.execute("UPDATE skills SET promoted=-1 WHERE name=?", (name,))  # -1 = retirada
+                return True
+        return False
 
     def promoted_skills(self, kind: str):
         return self.conn.execute("SELECT * FROM skills WHERE promoted=1 AND kind=?", (kind,)).fetchall()
@@ -112,7 +118,8 @@ class DB:
     def strong_success_rate(self, window: int = 30):
         """Tasa de éxito reciente de las pruebas 'fuertes'. None si aún hay pocos datos."""
         rows = self.conn.execute("SELECT strategy, outcome FROM experiments ORDER BY id DESC LIMIT 300").fetchall()
-        strong = [r for r in rows if STRENGTH.get(r["strategy"].split("+")[0], 0) >= 0.7][:window]
+        strong = [r for r in rows if STRENGTH.get(r["strategy"].split("+")[0], 0) >= 0.7
+                  and "+llm" not in r["strategy"]][:window]
         if len(strong) < 5:
             return None
         return sum(r["outcome"] == "ok" for r in strong) / len(strong)

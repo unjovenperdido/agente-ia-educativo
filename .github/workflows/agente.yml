@@ -21,7 +21,7 @@ jobs:
   estudiar:
     # AQUÍ SE EJECUTA CÓDIGO AJENO: este job solo tiene permisos de lectura y no hace push.
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -41,9 +41,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Instalar herramientas (pytest, Pillow y ffmpeg, gratis)
+      - name: Instalar herramientas (pytest, Pillow, ffmpeg y plugins de análisis, todo gratis)
         run: |
-          pip install pytest pillow
+          pip install pytest pillow ruff bandit radon vulture
           sudo apt-get install -y -qq ffmpeg
 
       - name: Ejecutar pruebas del propio agente
@@ -51,19 +51,22 @@ jobs:
 
       - name: LLM local gratis en el runner (opcional)
         # Actívalo en Settings → Secrets and variables → Actions → Variables: USE_OLLAMA = true
-        # Instala Ollama (CPU) y un modelo pequeño para que el agente redacte mejores notas y el PLAYBOOK.
+        # Opcional: OLLAMA_MODEL para elegir otro modelo (por defecto qwen3:4b, ~4 GB, cabe en el runner).
+        # El modelo redacta notas y propone arreglos de código que solo se aceptan si las pruebas pasan.
         if: ${{ vars.USE_OLLAMA == 'true' }}
+        env:
+          MODELO: ${{ vars.OLLAMA_MODEL || 'qwen3:4b' }}
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           (ollama serve >/tmp/ollama.log 2>&1 &)
           sleep 8
-          ollama pull qwen2.5:1.5b
+          ollama pull "$MODELO"
 
       - name: Ejecutar el agente
         env:
           AGENTE_HOME: ${{ github.workspace }}/data
           GITHUB_TOKEN: ${{ github.token }}   # solo lectura; sube el límite de la API de búsqueda
-          OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && 'qwen2.5:1.5b' || '' }}
+          OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && (vars.OLLAMA_MODEL || 'qwen3:4b') || '' }}
         run: |
           python agente_ia/agent.py --real --execute-untrusted --install-deps \
             --cycles "${{ github.event.inputs.ciclos || '20' }}" --sleep 5

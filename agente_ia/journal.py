@@ -21,6 +21,10 @@ def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
     L += [f"- {p}" for p in analysis["patrones"]] or ["- (ninguno detectado)"]
     L += ["", "## Errores comunes encontrados"]
     L += [f"- {k}: {v} vez/veces" for k, v in analysis["malas_practicas"].items()] or ["- Ninguno detectado"]
+    if analysis.get("herramientas"):
+        L += ["", "## Herramientas de análisis estático"]
+        L += [f"- **{n}**: " + (r["resumen"] if "error" not in r else f"no disponible ({r['error']})")
+              for n, r in analysis["herramientas"].items()]
     L += ["", "## Experimentos (prueba y error)"]
     for e in experiments:
         L.append(f"- `{e['strategy']}` → **{e['outcome']}** ({e['duration']}s)")

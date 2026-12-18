@@ -1,0 +1,82 @@
+# Hoja de ruta y notas de investigación
+
+Resumen de lo investigado el 17-dic-2026 y de lo que conviene añadir. Se distingue lo **ya implementado**
+de lo **pendiente**. Las cifras y nombres de modelos vienen de las fuentes citadas; no los he verificado yo.
+
+## 1. Modelos locales gratuitos (para el LLM opcional)
+
+Fuente: [Best Local LLM for Coding 2026 (promptquorum)](https://www.promptquorum.com/local-llms/best-local-llms-for-coding),
+una guía de terceros. Las licencias que la guía no indica quedan "sin confirmar".
+
+| Nivel de hardware | Modelo (etiqueta Ollama) | Tamaño | Licencia según la fuente |
+|---|---|---|---|
+| CPU / 8 GB | `qwen3:8b` (recomendado), `phi4-mini`, `llama3.2:3b` | 2.5–5 GB | sin confirmar |
+| Runner de GitHub Actions (CPU, ~16 GB) | `qwen3:4b`, `phi4-mini`, `llama3.2:3b` | 2.5–4 GB | sin confirmar |
+| 16 GB | `devstral-small-2`, `qwen3-coder:30b` (MoE, 3.3B activos) | 15–19 GB | Apache 2.0 |
+| 24 GB o más | `qwen3.8`, `laguna-xs-2.1`, `codestral:22b` | 13–20 GB | Apache 2.0 / OpenMDW-1.1 / revisar |
+
+- Regla de la fuente: no cuantizar modelos de código por debajo de Q4_K_M; mejor un modelo más pequeño con buena cuantización.
+- **Implementado:** el modelo se elige con `OLLAMA_MODEL` (o `LLM_BASE_URL` para llama.cpp/LM Studio/vLLM). En Actions el
+  defecto es `qwen3:4b`, y se cambia con la variable `OLLAMA_MODEL` del repositorio.
+- **Pendiente:** medir con `--bench` qué modelo arregla más fallos por segundo y elegirlo con un bandido
+  (la "selección de modelo" de OpenJarvis). Hoy no hay datos reales: nunca se ha probado con un modelo de verdad.
+
+## 2. Plugins de análisis de Python
+
+Todos gratuitos y de código abierto. **Implementados** como plugins opcionales en `agente_ia/plugins.py`
+(si no están instalados se omiten): `ruff` (probado con el binario real), `bandit`, `radon`, `vulture`
+(estos tres probados solo con muestras del formato documentado, no con la herramienta real).
+
+| Herramienta | Detecta | Estado |
+|---|---|---|
+| ruff | errores, imports sin usar, estilo | implementado |
+| bandit | `eval`, contraseñas fijas, inyección | implementado |
+| radon | complejidad ciclomática | implementado |
+| vulture | código muerto | implementado |
+| mypy | tipos | pendiente: ejecutarlo **ignorando la configuración del repo** (un `mypy.ini` puede cargar plugins y ejecutar código) |
+| semgrep | patrones de seguridad con reglas | pendiente |
+| pip-audit | dependencias con vulnerabilidades | pendiente: necesita red y `requirements.txt` |
+| coverage / pytest-cov | cobertura real de las pruebas | pendiente |
+
+Una guía de comparación: [Top 10 Python Code Analysis Tools (Jit)](https://www.jit.io/resources/appsec-tools/top-python-code-analysis-tools-to-improve-code-quality)
+(artículo comercial; sirve para la lista, no para benchmarks).
+
+## 3. Skills
+
+Estándar abierto: [Agent Skills](https://agentskills.io/specification.md). Una skill es una carpeta con un `SKILL.md`
+(frontmatter `name` y `description` obligatorios; `license`, `compatibility`, `metadata` opcionales; `scripts/`,
+`references/`, `assets/` opcionales; carga progresiva).
+
+- **Implementado:** las habilidades que el agente aprende se escriben como `skills/<nombre>/SKILL.md` válidos
+  (el nombre se normaliza: solo `a-z`, `0-9` y guiones, y coincide con la carpeta). Se promueven tras 2 éxitos
+  y se **retiran** si rinden menos del 50 % tras 5 usos.
+- **Pendiente:** más tipos de habilidad (hoy solo "módulo faltante → stub"); `scripts/` con la comprobación;
+  validar con la librería `skills-ref` del estándar; importar skills externas (OpenJarvis las instala desde GitHub).
+
+## 4. Ideas de la investigación reciente
+
+- [CODESKILL (arXiv 2605.25430)](https://arxiv.org/pdf/2605.25430): convierte trayectorias en un banco de skills con tres
+  operaciones (extraer, evolucionar, mantener: añadir/fusionar/eliminar). Ganó ~11 puntos sobre no usar skills, pero con
+  entrenamiento por refuerzo caro (~210 horas de GPU H100) y conjuntos de evaluación pequeños (150 casos). **Replicable
+  aquí:** el formato de skill y el mantenimiento del banco. **No replicable gratis:** el entrenamiento.
+- [Self-Evolving Coding Agents (survey, arXiv 2608.03392)](https://arxiv.org/html/2608.03392v2): la señal más usada es la
+  verificación ejecutable (tests; 49 de 65 trabajos). Riesgos señalados: tests poco fiables y *reward hacking*, sobrecarga
+  de reglas acumuladas, bibliotecas de skills obsoletas, evolución no reversible. Recomienda medir ganancia de adaptación,
+  retención/olvido y transferencia a repos nuevos.
+- **Implementado a partir de esto:** los arreglos del modelo solo cuentan si las pruebas pasan, no pueden tocar
+  pruebas ni saltárselas, se revierten si fallan, y no inflan la recompensa de los temas.
+
+## 5. Qué añadir después (por orden de valor)
+
+1. **Probar con un modelo real y ajustar.** Es lo que más falta: todo el bucle de arreglos está probado con un modelo simulado.
+   Ejecuta con `USE_OLLAMA=true` y revisa `--bench`.
+2. **Evaluación con repos fijos** (un conjunto pequeño y estable de repos con bugs conocidos) para medir
+   retención y transferencia, como pide el survey, en vez de depender de qué repos toquen.
+3. **Memoria con embeddings** (p. ej. MiniLM) junto a BM25, y fusión/eliminación de recuerdos duplicados.
+4. **Más lenguajes:** JavaScript/TypeScript (`eslint`, `npm test`) y Go. `lizard` mide complejidad en varios lenguajes.
+5. **Aislamiento fuerte** para el modo real: `bubblewrap` o Docker sin red. En los runners de GitHub puede requerir
+   permisos de espacios de nombres de usuario; **no lo he verificado**.
+6. **Más capacidades gratuitas:** imágenes generativas locales (`stable-diffusion.cpp`, `diffusers` en CPU: lento),
+   voz con Piper, video con ffmpeg. Todas son opcionales y dependen del hardware.
+7. **Exponer la memoria por MCP** para que otras herramientas la consulten (OpenJarvis usa MCP y A2A).
+8. **Panel web estático** (HTML en la rama `estado`) con el progreso, en lugar de solo `STATUS.md`.

@@ -249,6 +249,192 @@ class TestHabilidades(unittest.TestCase):
             self.assertIn("pocos repos", bench_report(cfg, DB(cfg.db_path)))
 
 
+def make_buggy_repo(base: Path) -> Path:
+    """Mini-proyecto con un bug real: suma(2, 3) devuelve 6."""
+    repo = base / "buggy"
+    (repo / "pkg").mkdir(parents=True)
+    (repo / "tests").mkdir()
+    (repo / "pkg" / "__init__.py").write_text("")
+    (repo / "pkg" / "core.py").write_text("def suma(a, b):\n    return a + b + 1\n")
+    (repo / "tests" / "__init__.py").write_text("")
+    (repo / "tests" / "test_core.py").write_text(
+        "import unittest\nfrom pkg.core import suma\n\n"
+        "class T(unittest.TestCase):\n    def test_suma(self):\n        self.assertEqual(suma(2, 3), 5)\n")
+    return repo
+
+
+def patch_json(file="pkg/core.py", old="a + b + 1", new="a + b", why="sobraba un +1"):
+    import json
+    return json.dumps({"file": file, "old": old, "new": new, "why": why})
+
+
+class TestArreglosConLLM(unittest.TestCase):
+    def _run(self, tmp, respuesta):
+        cfg = make_cfg(tmp, epsilon=0.0)
+        db = DB(cfg.db_path)
+        repo = make_buggy_repo(Path(tmp))
+        with mock.patch("fixer.available", return_value=True), mock.patch("fixer.complete", return_value=respuesta):
+            res = agent.trial_and_error(cfg, db, LOG, 1, "x/buggy", repo)
+        return cfg, db, repo, res
+
+    def test_arreglo_correcto_se_verifica_y_se_aprende(self):
+        from memory import recall as rc
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db, repo, res = self._run(tmp, patch_json())
+            self.assertIn(("unittest+llm", "ok"), [(r["strategy"], r["outcome"]) for r in res])
+            self.assertIn("a + b + 1", (repo / "pkg" / "core.py").read_text())   # el repo estudiado NO se modifica
+            self.assertTrue(rc(db, "AssertionError 6 != 5", kind="arreglo"))     # quedó como ejemplo verificado
+            self.assertEqual(db.lesson_counts()[0][0] in ("arreglo_llm", "exito"), True)
+
+    def test_parche_que_toca_pruebas_se_rechaza(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            malicioso = patch_json(file="tests/test_core.py", old="self.assertEqual(suma(2, 3), 5)", new="pass")
+            cfg, db, repo, res = self._run(tmp, malicioso)
+            self.assertFalse(any(r["strategy"].endswith("+llm") for r in res))   # ni siquiera se ejecutó
+            self.assertIn("arreglo_rechazado", [c for c, _ in db.lesson_counts()])
+            self.assertIn("assertEqual(suma(2, 3), 5)", (repo / "tests" / "test_core.py").read_text())
+
+    def test_parche_inutil_se_revierte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db, repo, res = self._run(tmp, patch_json(new="a + b + 2"))
+            self.assertIn(("unittest+llm", "fail"), [(r["strategy"], r["outcome"]) for r in res])
+            self.assertIn("arreglo_fallido", [c for c, _ in db.lesson_counts()])
+
+    def test_sin_modelo_no_hay_arreglos(self):
+        from fixer import try_llm_fix
+        from sandbox import RunResult
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, ollama_model=None, llm_base_url=None)
+            self.assertIsNone(try_llm_fix(cfg, DB(cfg.db_path), LOG, 1, "a/b", Path(tmp), ["x"],
+                                          RunResult(1, False, 0.1, "", "AssertionError"), "unittest", []))
+
+    def test_validate_patch_rechaza_trampas(self):
+        from fixer import validate_patch
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_buggy_repo(Path(tmp))
+            (repo / "pkg" / "dup.py").write_text("x = 1\nx = 1\n")
+            ok = lambda **kw: validate_patch(repo, {"file": "pkg/core.py", "old": "a + b + 1", "new": "a + b", **kw})
+            self.assertTrue(ok()[0])
+            self.assertFalse(ok(file="../../etc/passwd.py")[0])                    # fuera del repo
+            self.assertFalse(ok(file="tests/test_core.py", old="import unittest")[0])
+            self.assertFalse(ok(new="a + b  # pytest.mark.skip")[0])               # saltarse pruebas
+            self.assertFalse(ok(new="sys.exit(0)")[0])
+            self.assertFalse(ok(old="no existe")[0])
+            self.assertFalse(ok(file="pkg/dup.py", old="x = 1", new="x = 2")[0])   # aparece dos veces
+            self.assertFalse(ok(new="x" * 5000)[0])                                # demasiado grande
+            self.assertFalse(validate_patch(repo, {"file": "README.md", "old": "a", "new": "b"})[0])
+
+    def test_candidate_files_sigue_el_traceback_y_los_imports_de_las_pruebas(self):
+        from fixer import candidate_files
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_buggy_repo(Path(tmp))
+            salida = f'File "{repo}/tests/test_core.py", line 6, in test_suma\nAssertionError'
+            self.assertEqual(candidate_files(repo, salida), ["pkg/core.py"])
+
+    def test_los_arreglos_del_modelo_no_inflan_la_tasa_de_exito(self):
+        from sandbox import RunResult
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            for _ in range(8):
+                db.log_experiment(1, "a/b", "unittest+llm", "c", RunResult(0, False, 0.1, "", ""), "ok")
+            self.assertIsNone(db.strong_success_rate())
+
+
+class TestPlugins(unittest.TestCase):
+    def test_parsers_con_muestras_del_formato_documentado(self):
+        from plugins import Bandit, Radon, Vulture
+        b = Bandit().parse('{"results":[{"issue_severity":"HIGH","test_id":"B307"}]}', "/r")
+        self.assertEqual(b["alertas"]["alta"], 1)
+        r = Radon().parse('{"/r/a.py":[{"name":"f","complexity":22,"rank":"D"}]}', "/r")
+        self.assertEqual(r["alertas"]["max_complejidad"], 22)
+        v = Vulture().parse("/r/a.py:3: unused function 'f' (60% confidence)\n", "/r")
+        self.assertEqual(v["total"], 1)
+
+    @unittest.skipUnless(__import__("plugins").Ruff().available(), "ruff no está instalado")
+    def test_ruff_real(self):
+        from plugins import Ruff, run_tools
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            repo = Path(tmp) / "r"
+            repo.mkdir()
+            (repo / "a.py").write_text("import os\n\ndef f(x=[]):\n    return x\n")
+            out = run_tools(cfg, repo, LOG, [Ruff()])
+            self.assertGreaterEqual(out["ruff"]["total"], 1)
+            self.assertIn("F401", out["ruff"]["alertas"])
+
+    def test_herramienta_ausente_se_omite_y_los_errores_no_propagan(self):
+        from plugins import Tool, run_tools
+
+        class Ausente(Tool):
+            name, module = "ausente", "modulo_que_no_existe_xyz"
+
+        class Rota(Tool):
+            name, module = "rota", "timeit"
+            def cmd(self, target): return ["-n", "1", "pass"]
+            def parse(self, stdout, root): raise ValueError("salida rara")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            out = run_tools(cfg, Path(tmp), LOG, [Ausente(), Rota()])
+            self.assertNotIn("ausente", out)
+            self.assertIn("no interpretable", out["rota"]["error"])
+
+    def test_un_repo_no_puede_ejecutar_su_codigo_durante_el_analisis(self):
+        from plugins import Tool, run_tools
+
+        class Timeit(Tool):          # herramienta que se ejecuta con `python -m timeit`
+            name, module = "timeit", "timeit"
+            def cmd(self, target): return ["-n", "1", "pass"]
+            def parse(self, stdout, root): return {"total": 0, "resumen": "ok", "alertas": {}}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            marca = Path(tmp) / "EJECUTADO"
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            (repo / "timeit.py").write_text(f"open({str(marca)!r}, 'w').write('x')\n")  # intenta ser importado
+            out = run_tools(cfg, repo, LOG, [Timeit()])
+            self.assertEqual(out["timeit"]["resumen"], "ok")
+            self.assertFalse(marca.exists())
+
+
+class TestSkillsEstandar(unittest.TestCase):
+    def test_nombre_y_frontmatter_cumplen_la_especificacion(self):
+        import re as _re
+        from skills import record_stub_win, slug
+        for crudo in ("stub-paquete_inexistente_xyz", "Foo__Bar--", "--x--", "ñandú"):
+            s = slug(crudo)
+            self.assertTrue(_re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", s) and len(s) <= 64, (crudo, s))
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            for _ in range(2):
+                record_stub_win(cfg, db, "paquete_raro", LOG)
+            carpeta = cfg.base_dir / "skills" / "stub-paquete-raro"
+            md = (carpeta / "SKILL.md").read_text()
+            self.assertIn("name: stub-paquete-raro", md)       # el nombre coincide con la carpeta
+            desc = _re.search(r"^description: (.+)$", md, _re.M).group(1)
+            self.assertTrue(0 < len(desc) <= 1024)
+
+    def test_una_habilidad_que_falla_se_retira(self):
+        from skills import record_stub_win, retire_skill_file
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            for _ in range(2):
+                record_stub_win(cfg, db, "foo", LOG)
+            retirada = False
+            for _ in range(6):
+                if db.skill_use("stub-foo", False):
+                    retirada = True
+                    retire_skill_file(cfg, "stub-foo", LOG)
+                    break
+            self.assertTrue(retirada)
+            self.assertEqual(db.promoted_skills("stub"), [])
+            self.assertFalse((cfg.base_dir / "skills" / "stub-foo").exists())
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())

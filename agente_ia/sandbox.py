@@ -37,7 +37,8 @@ def _limits(cfg: Config):
     return apply
 
 
-def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | None = None) -> RunResult:
+def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | None = None,
+        max_out: int = MAX_OUT) -> RunResult:
     pp = os.pathsep.join(str(p) for p in [cwd, *(extra_pythonpath or [])])
     env = {"PATH": "/usr/bin:/bin", "HOME": str(cwd), "PYTHONPATH": pp,
            "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}  # sin tokens ni variables del usuario
@@ -57,5 +58,5 @@ def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | N
         timed_out = True
         os.killpg(proc.pid, signal.SIGKILL)  # mata también procesos hijos
         out, err = proc.communicate()
-    return RunResult(proc.returncode, timed_out, round(time.time() - t0, 2), (out or "")[-MAX_OUT:],
+    return RunResult(proc.returncode, timed_out, round(time.time() - t0, 2), (out or "")[-max_out:],
                      (err or "")[-MAX_OUT:])

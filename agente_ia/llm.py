@@ -1,35 +1,50 @@
-"""LLM local opcional (Ollama, gratis). Si no está disponible, se usa el texto de respaldo."""
+"""LLM local opcional y gratuito. Dos vías: Ollama, o cualquier servidor compatible con la API de OpenAI
+(llama.cpp, LM Studio, vLLM...). Sin ninguno, el agente usa plantillas de respaldo."""
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
 
 from config import Config
 
+THINK = re.compile(r"<think>.*?</think>", re.S)
 
-def _openai_compatible(cfg: Config, prompt: str) -> str:
-    """Cualquier servidor local con API estilo OpenAI: llama.cpp, LM Studio, vLLM, Ollama (/v1)..."""
+
+def available(cfg: Config) -> bool:
+    return bool(cfg.llm_base_url or cfg.ollama_model)
+
+
+def _openai_compatible(cfg: Config, prompt: str, max_tokens: int) -> str:
     body = json.dumps({"model": cfg.llm_model, "messages": [{"role": "user", "content": prompt}],
-                       "temperature": 0.3}).encode()
+                       "temperature": 0.2, "max_tokens": max_tokens}).encode()
     req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions", data=body,
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.load(r)["choices"][0]["message"]["content"].strip()
+    with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
+        return json.load(r)["choices"][0]["message"]["content"]
+
+
+def _ollama(cfg: Config, prompt: str, max_tokens: int) -> str:
+    if cfg.ollama_model.startswith("qwen3"):
+        prompt += " /no_think"          # Qwen3: desactiva el modo de razonamiento largo (lento en CPU)
+    body = json.dumps({"model": cfg.ollama_model, "prompt": prompt, "stream": False,
+                       "options": {"temperature": 0.2, "num_predict": max_tokens}}).encode()
+    req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=body,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
+        return json.load(r).get("response", "")
+
+
+def complete(cfg: Config, prompt: str, max_tokens: int = 600) -> str | None:
+    """Respuesta del modelo local, o None si no hay modelo o falla (el agente nunca depende de él)."""
+    if not available(cfg):
+        return None
+    try:
+        text = _openai_compatible(cfg, prompt, max_tokens) if cfg.llm_base_url else _ollama(cfg, prompt, max_tokens)
+        return THINK.sub("", text).strip() or None
+    except Exception:
+        return None
 
 
 def explain(cfg: Config, prompt: str, fallback: str) -> str:
-    if cfg.llm_base_url:
-        try:
-            return _openai_compatible(cfg, prompt) or fallback
-        except Exception:
-            return fallback
-    if not cfg.ollama_model:
-        return fallback
-    try:
-        body = json.dumps({"model": cfg.ollama_model, "prompt": prompt, "stream": False}).encode()
-        req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=body,
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.load(r).get("response", "").strip() or fallback
-    except Exception:
-        return fallback
+    return complete(cfg, prompt) or fallback

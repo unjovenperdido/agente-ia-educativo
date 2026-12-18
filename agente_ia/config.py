@@ -54,6 +54,16 @@ class Config:
     stage3_after: int = 10           # Repos analizados para desbloquear video
     capability_every: int = 3        # Cada cuántos ciclos se ejecutan las capacidades
 
+    # --- Plugins de análisis estático (opcionales: si la herramienta no está instalada, se omite) ---
+    static_tools: bool = True
+    static_timeout_s: int = 60
+
+    # --- Arreglos propuestos por LLM (solo si hay LLM; se aceptan únicamente si las pruebas pasan) ---
+    llm_fix: bool = True
+    max_llm_fixes: int = 1           # por repo: en CPU cada llamada al modelo es lenta
+    llm_timeout_s: int = 180
+    llm_budget_s: int = 1500         # tiempo total máximo en llamadas al modelo por ejecución (acota el coste en CPU)
+
     # --- Aprendizaje y planificación ---
     max_topics: int = 30             # Tope de temas (semillas + temas que el agente descubre por curiosidad)
     digest_every: int = 10           # Cada cuántos ciclos se reescribe PLAYBOOK.md

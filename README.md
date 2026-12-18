@@ -29,6 +29,8 @@ de agentes locales. De él se adaptaron estas ideas, sin dependencias de pago:
 | Skills que se generan solas | Un arreglo que funciona 2 veces se promueve a `skills/<nombre>/SKILL.md` y se aplica de antemano |
 | `jarvis bench` | `python agente_ia/agent.py --bench`: ¿mejora con la experiencia? |
 | `jarvis doctor` | `python agente_ia/agent.py --doctor` |
+| Plugins de análisis | `plugins.py`: ruff, bandit, radon y vulture (opcionales; se omiten si no están) |
+| Arreglos con LLM verificados | `fixer.py`: el modelo propone un parche; solo se acepta si las pruebas pasan |
 | Motor de inferencia intercambiable | Ollama (`OLLAMA_MODEL`) o cualquier servidor compatible con OpenAI (`LLM_BASE_URL`) |
 
 ```bash
@@ -36,6 +38,14 @@ python3 agente_ia/agent.py --doctor                          # qué puede hacer 
 python3 agente_ia/agent.py --ask "cómo manejar timeouts"     # consulta a su memoria
 python3 agente_ia/agent.py --bench                           # informe de progreso
 ```
+
+## Modelo local opcional
+
+Sin modelo, el agente funciona con plantillas. Con uno (Ollama o un servidor compatible con OpenAI) redacta mejores
+notas y **propone arreglos para las pruebas que fallan**. Un arreglo solo cuenta si las pruebas pasan después, no puede
+tocar archivos de pruebas ni saltárselas, y se revierte si falla. En Actions: variable `USE_OLLAMA=true` y, si quieres,
+`OLLAMA_MODEL` (defecto `qwen3:4b`). El tiempo total en llamadas al modelo se limita a 25 minutos por ejecución.
+Detalles y alternativas en [ROADMAP.md](ROADMAP.md).
 
 ## Puesta en marcha (5 minutos)
 

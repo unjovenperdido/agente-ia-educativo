@@ -7,17 +7,29 @@ sustituye por un stub para poder ejecutar las pruebas). Cada habilidad guarda su
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 from config import Config
 from db import DB
 
 
+def slug(name: str) -> str:
+    """Nombre válido según el estándar Agent Skills (agentskills.io): a-z, 0-9 y guiones, máx. 64,
+    sin guiones al inicio/fin ni consecutivos. Debe coincidir con el nombre de la carpeta."""
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    return (s[:64].strip("-")) or "skill"
+
+
 def _skill_md(name: str, mod: str, wins: int) -> str:
-    return (f"---\nname: {name}\n"
+    n = slug(name)
+    return (f"---\nname: {n}\n"
             f"description: Cuando un repo importa el módulo '{mod}' y no está instalado, crear un stub vacío "
-            f"antes de ejecutar las pruebas.\n---\n\n"
-            f"# {name}\n\nAprendida automáticamente tras {wins} éxitos.\n\n"
+            f"antes de ejecutar las pruebas. Úsala al ver ModuleNotFoundError por '{mod}'.\n"
+            f"license: Apache-2.0\n"
+            f"compatibility: Python 3.10+; pensada para el sandbox del agente educativo.\n"
+            f"metadata:\n  origen: aprendida-automaticamente\n  exitos: \"{wins}\"\n---\n\n"
+            f"# {n}\n\nAprendida automáticamente tras {wins} éxitos.\n\n"
             f"1. Buscar `import {mod}` o `from {mod} import ...` en el código del repo.\n"
             f"2. Crear `{mod}.py` vacío en la carpeta de stubs del sandbox.\n"
             f"3. Ejecutar las pruebas; si pasan, la habilidad suma un éxito.\n\n"
@@ -27,7 +39,7 @@ def _skill_md(name: str, mod: str, wins: int) -> str:
 def record_stub_win(cfg: Config, db: DB, mod: str, log) -> None:
     name = f"stub-{mod}"
     if db.skill_win(name, "stub", mod):
-        path = cfg.base_dir / "skills" / name / "SKILL.md"
+        path = cfg.base_dir / "skills" / slug(name) / "SKILL.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         wins = next(r["wins"] for r in db.skill_rows() if r["name"] == name)
         path.write_text(_skill_md(name, mod, wins))
@@ -54,3 +66,9 @@ def apply_skills(db: DB, root: Path, stubs: Path, cycle: int, repo: str) -> list
             applied.append(s["name"])
             db.log_trace(cycle, repo, "skill_aplicada", {"skill": s["name"]})
     return applied
+
+
+def retire_skill_file(cfg: Config, name: str, log) -> None:
+    """Mantenimiento del banco de habilidades: una habilidad que falla demasiado se retira."""
+    shutil.rmtree(cfg.base_dir / "skills" / slug(name), ignore_errors=True)
+    log.warning("Habilidad retirada por bajo rendimiento: %s", name)
