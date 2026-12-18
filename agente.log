@@ -23,3 +23,44 @@
 2026-12-17 15:52:46,349 WARNING No se pudo preparar el venv (CalledProcessError); se usa el intérprete base
 2026-12-17 15:52:51,657 INFO === Ciclo 20 (modo real) ===
 2026-12-17 15:53:01,621 INFO Agente detenido limpiamente en el ciclo 20
+2026-12-18 04:44:52,425 INFO Reencolados tras reinicio: 0
+2026-12-18 04:44:52,425 INFO === Ciclo 21 (modo real) ===
+2026-12-18 04:45:00,810 WARNING No se pudo preparar el venv (CalledProcessError); se usa el intérprete base
+2026-12-18 04:45:06,379 INFO === Ciclo 22 (modo real) ===
+2026-12-18 04:45:24,804 INFO === Ciclo 23 (modo real) ===
+2026-12-18 04:45:41,974 INFO === Ciclo 24 (modo real) ===
+2026-12-18 04:45:42,792 INFO Cola: +6 repos nuevos para 'task automation python' (pág. 1)
+2026-12-18 04:45:49,490 INFO === Ciclo 25 (modo real) ===
+2026-12-18 04:45:55,270 INFO === Ciclo 26 (modo real) ===
+2026-12-18 04:46:00,813 WARNING No se pudo preparar el venv (CalledProcessError); se usa el intérprete base
+2026-12-18 04:46:06,399 INFO === Ciclo 27 (modo real) ===
+2026-12-18 04:46:14,780 INFO === Ciclo 28 (modo real) ===
+2026-12-18 04:46:20,002 WARNING No se pudo preparar el venv (CalledProcessError); se usa el intérprete base
+2026-12-18 04:46:26,412 INFO === Ciclo 29 (modo real) ===
+2026-12-18 04:46:35,785 INFO === Ciclo 30 (modo real) ===
+2026-12-18 04:46:36,671 INFO Cola: +16 repos nuevos para 'python pytest' (pág. 1)
+2026-12-18 04:46:43,527 INFO === Ciclo 31 (modo real) ===
+2026-12-18 04:46:50,759 INFO === Ciclo 32 (modo real) ===
+2026-12-18 04:46:51,281 ERROR Fallo con fastapi/full-stack-fastapi-template
+Traceback (most recent call last):
+  File "/home/runner/work/agente-ia-educativo/agente-ia-educativo/agente_ia/agent.py", line 181, in study_repo
+    experiments = trial_and_error(cfg, db, log, cycle, name, dest)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/agente-ia-educativo/agente-ia-educativo/agente_ia/agent.py", line 103, in trial_and_error
+    shutil.copytree(repo_dir, root)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/shutil.py", line 600, in copytree
+    return _copytree(entries=entries, src=src, dst=dst, symlinks=symlinks,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/shutil.py", line 554, in _copytree
+    raise Error(errors)
+shutil.Error: [('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.agents/skills/sqlmodel', '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/sandbox/tmpaaue_dzp/repo/.agents/skills/sqlmodel', "[Errno 2] No such file or directory: '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.agents/skills/sqlmodel'"), ('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.agents/skills/fastapi', '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/sandbox/tmpaaue_dzp/repo/.agents/skills/fastapi', "[Errno 2] No such file or directory: '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.agents/skills/fastapi'"), ('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.claude/skills/sqlmodel', '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/sandbox/tmpaaue_dzp/repo/.claude/skills/sqlmodel', "[Errno 2] No such file or directory: '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.claude/skills/sqlmodel'"), ('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.claude/skills/fastapi', '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/sandbox/tmpaaue_dzp/repo/.claude/skills/fastapi', "[Errno 2] No such file or directory: '/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/repos_tmp/fastapi__full-stack-fastapi-template/.claude/skills/fastapi'")]
+2026-12-18 04:46:56,309 INFO === Ciclo 33 (modo real) ===
+2026-12-18 04:47:02,551 INFO === Ciclo 34 (modo real) ===
+2026-12-18 04:47:08,108 INFO === Ciclo 35 (modo real) ===
+2026-12-18 04:47:13,666 WARNING No se pudo preparar el venv (CalledProcessError); se usa el intérprete base
+2026-12-18 04:47:19,998 INFO === Ciclo 36 (modo real) ===
+2026-12-18 04:47:26,270 INFO === Ciclo 37 (modo real) ===
+2026-12-18 04:47:33,785 INFO === Ciclo 38 (modo real) ===
+2026-12-18 04:47:39,347 INFO === Ciclo 39 (modo real) ===
+2026-12-18 04:47:44,922 INFO === Ciclo 40 (modo real) ===
+2026-12-18 04:47:50,413 INFO Agente detenido limpiamente en el ciclo 40
