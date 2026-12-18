@@ -64,3 +64,30 @@ shutil.Error: [('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/
 2026-12-18 04:47:39,347 INFO === Ciclo 39 (modo real) ===
 2026-12-18 04:47:44,922 INFO === Ciclo 40 (modo real) ===
 2026-12-18 04:47:50,413 INFO Agente detenido limpiamente en el ciclo 40
+2026-12-18 04:49:20,149 INFO Reencolados tras reinicio: 0
+2026-12-18 04:49:20,149 INFO === Ciclo 41 (modo real) ===
+2026-12-18 04:49:27,042 INFO === Ciclo 42 (modo real) ===
+2026-12-18 04:49:33,267 INFO === Ciclo 43 (modo real) ===
+2026-12-18 04:49:39,812 INFO === Ciclo 44 (modo real) ===
+2026-12-18 04:49:45,811 INFO === Ciclo 45 (modo real) ===
+2026-12-18 04:49:52,693 INFO === Ciclo 46 (modo real) ===
+2026-12-18 04:49:53,065 INFO Cola: +1 repos nuevos para 'python tach' (pág. 1)
+2026-12-18 04:50:00,375 INFO === Ciclo 47 (modo real) ===
+2026-12-18 04:50:00,672 INFO Cola: +0 repos nuevos para 'python myorg' (pág. 1)
+2026-12-18 04:50:08,324 INFO === Ciclo 48 (modo real) ===
+2026-12-18 04:50:09,201 INFO Cola: +13 repos nuevos para 'python mypy' (pág. 1)
+2026-12-18 04:50:17,331 WARNING Plugin bandit: salida no interpretable (JSONDecodeError)
+2026-12-18 04:50:27,753 INFO === Ciclo 49 (modo real) ===
+2026-12-18 04:50:35,307 INFO === Ciclo 50 (modo real) ===
+2026-12-18 04:50:47,433 INFO === Ciclo 51 (modo real) ===
+2026-12-18 04:50:54,060 INFO === Ciclo 52 (modo real) ===
+2026-12-18 04:51:00,577 INFO === Ciclo 53 (modo real) ===
+2026-12-18 04:51:07,912 INFO === Ciclo 54 (modo real) ===
+2026-12-18 04:51:15,664 INFO === Ciclo 55 (modo real) ===
+2026-12-18 04:51:23,652 INFO === Ciclo 56 (modo real) ===
+2026-12-18 04:51:29,765 INFO === Ciclo 57 (modo real) ===
+2026-12-18 04:51:38,047 INFO === Ciclo 58 (modo real) ===
+2026-12-18 04:51:45,317 INFO === Ciclo 59 (modo real) ===
+2026-12-18 04:51:52,754 INFO === Ciclo 60 (modo real) ===
+2026-12-18 04:51:53,150 INFO Cola: +2 repos nuevos para 'python tox' (pág. 1)
+2026-12-18 04:51:59,868 INFO Agente detenido limpiamente en el ciclo 60
