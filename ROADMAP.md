@@ -3,6 +3,23 @@
 Resumen de lo investigado el 17-dic-2026 y de lo que conviene añadir. Se distingue lo **ya implementado**
 de lo **pendiente**. Las cifras y nombres de modelos vienen de las fuentes citadas; no los he verificado yo.
 
+## 0. Primera ejecución real en GitHub Actions (17-dic-2026)
+
+Funcionó de punta a punta: 39 repos reales estudiados y 1 fallido, con el estado guardado en la rama `estado`.
+Los datos mostraron que **los resultados de pruebas no eran fiables**, y por qué:
+
+| Hallazgo | Causa | Corrección |
+|---|---|---|
+| Casi todos los fallos eran de importación (`conftest`, `No module named`) | Solo se leía `requirements.txt` de la raíz; la mayoría de repos usan `pyproject.toml` o `backend/` | `deps.py` lee `pyproject.toml` (dependencias, extras y grupos de test/dev), `requirements*.txt` y subcarpetas; solo wheels |
+| 17 fallos `'X' is not a package` | El "arreglo con stub" creaba `jc.py` ante `No module named 'jc.parsers'` y tapaba el paquete real | El stub solo se crea para módulos de primer nivel que el repo no tiene |
+| 69 lecciones de "corrección" con 0 éxitos | Se guardaba la lección aunque el stub fallara | Solo se aprende de arreglos que funcionan |
+| 1 repo fallido (`shutil.Error`) | Symlinks rotos en `.claude/skills/*` | La copia conserva los symlinks y el análisis los ignora |
+| Temas basura (`python myorg`) | Los nombres propios del repo solo se miraban en la raíz | Se buscan a cualquier profundidad |
+| 26 fallos "desconocido" | Categorías sin reconocer | Nuevas: `sin_pruebas`, `importacion`, conftest → `dependencias` |
+
+Aún sin verificar en la nube: que la instalación de dependencias (por lotes y una a una) funcione con repos reales.
+Las cifras de éxito de `unittest` y `pytest` de esa primera ejecución (≈0 %) no deben interpretarse como calidad de los repos.
+
 ## 1. Modelos locales gratuitos (para el LLM opcional)
 
 Fuente: [Best Local LLM for Coding 2026 (promptquorum)](https://www.promptquorum.com/local-llms/best-local-llms-for-coding),

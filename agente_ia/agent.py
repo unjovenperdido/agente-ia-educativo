@@ -19,7 +19,7 @@ import time
 import importlib.util
 from pathlib import Path
 
-from analyzer import analyze_repo
+from analyzer import analyze_repo, local_module_names
 from capabilities import run_capabilities
 from bench import report as bench_report
 from config import STRENGTH, Config
@@ -89,6 +89,12 @@ def classify(res) -> tuple[str, str]:
     if res.timed_out:
         return "timeout", (f"Superó {res.duration}s: probablemente un bucle infinito, espera de entrada "
                            "del usuario o proceso demasiado lento.")
+    if "ImportError while loading conftest" in text or "ImportError while importing test module" in text:
+        return "dependencias", "Las pruebas no se pudieron importar: faltan dependencias del repo o necesita instalarse (revisar pyproject/requirements)."
+    if res.returncode == 5 or "no tests ran" in text.lower():
+        return "sin_pruebas", "El ejecutor no encontró pruebas: el repo usa otra estructura o framework de pruebas."
+    if "cannot import name" in text or "is not a package" in text:
+        return "importacion", "Un import falló: la versión de la librería no coincide con la que el repo espera."
     m = re.search(r"No module named '([\w\.]+)'", text)
     if m:
         return "dependencias", (f"Falta el módulo '{m.group(1)}'. El repo requiere instalar dependencias "
@@ -104,9 +110,11 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
     """Prueba estrategias en una copia aislada; corrige y reintenta (p. ej. módulos faltantes)."""
     work = Path(tempfile.mkdtemp(dir=cfg.sandbox_dir))
     root, stubs = work / "repo", work / "_stubs"
-    shutil.copytree(repo_dir, root)
+    shutil.copytree(repo_dir, root, symlinks=True, ignore_dangling_symlinks=True)
     stubs.mkdir()
-    py = prepare_python(cfg, root, log)  # venv del repo si install_deps está activo
+    py, extra_pp = prepare_python(cfg, root, log)  # venv con las dependencias declaradas (si install_deps)
+    pp = [stubs, *extra_pp]
+    local = local_module_names(root)
     results, tried = [], set()
     applied = apply_skills(db, root, stubs, cycle, name)  # habilidades aprendidas, antes de probar
     llm_fixes = 0
@@ -119,7 +127,7 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
             db.log_trace(cycle, name, "decision", {"estrategia": strat, "epsilon": cfg.epsilon,
                                                   "habilidades": applied})
             cmd = STRATEGIES[strat][1](py)
-            res = sandbox_run(cmd, root, cfg, [stubs])
+            res = sandbox_run(cmd, root, cfg, pp)
             outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
             db.log_experiment(cycle, name, strat, " ".join(cmd[:4]), res, outcome)
             results.append({"strategy": strat, "outcome": outcome, "duration": res.duration})
@@ -130,24 +138,24 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
 
             # Corrección iterativa: si falta un módulo, crea un stub y reintenta (máx. 2 veces)
             for _fix in range(2):
-                m = re.search(r"No module named '([\w]+)", res.stderr + res.stdout)
-                if outcome != "fail" or not m:
+                m = re.search(r"No module named '(\w+)'", res.stderr + res.stdout)   # sin puntos: 'a.b' no es un módulo suelto
+                if outcome != "fail" or not m or m.group(1) in local:
                     break
                 (stubs / f"{m.group(1)}.py").write_text("# stub creado por el agente\n")
-                res = sandbox_run(cmd, root, cfg, [stubs])
+                res = sandbox_run(cmd, root, cfg, pp)
                 outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
                 db.log_experiment(cycle, name, strat + "+stub", " ".join(cmd[:4]), res, outcome)
                 results.append({"strategy": strat + "+stub", "outcome": outcome, "duration": res.duration})
                 db.log_trace(cycle, name, "correccion", {"modulo": m.group(1), "resultado": outcome})
                 if outcome == "ok":
                     record_stub_win(cfg, db, m.group(1), log)  # el arreglo funcionó: suma a la habilidad
-                db.add_lesson(cycle, name, "correccion",
-                              f"Se creó un stub para '{m.group(1)}' y se reintentó: resultado {outcome}.")
+                if outcome == "ok":
+                    db.add_lesson(cycle, name, "correccion", f"Se creó un stub para '{m.group(1)}' y las pruebas pasaron.")
 
             # Si una prueba fuerte sigue fallando, el modelo local (si hay) propone un arreglo que se verifica
             if outcome == "fail" and llm_fixes < cfg.max_llm_fixes and STRENGTH.get(strat, 0) >= 0.7:
                 llm_fixes += 1
-                fixed = try_llm_fix(cfg, db, log, cycle, name, root, cmd, res, strat, [stubs])
+                fixed = try_llm_fix(cfg, db, log, cycle, name, root, cmd, res, strat, pp)
                 if fixed:
                     res, outcome = fixed
                     results.append({"strategy": strat + "+llm", "outcome": outcome, "duration": res.duration})
@@ -225,8 +233,7 @@ def study_repo(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int, repo) -> 
         strong_ok = any(e["outcome"] == "ok" and STRENGTH.get(e["strategy"].split("+")[0], 0) >= 0.7
                         and "+llm" not in e["strategy"] for e in experiments)
         db.bump_topic(repo["topic"], reward=reward_for(analysis["calidad"], strong_ok))
-        local = {p.stem for p in dest.glob("*.py")} | {d.name for d in dest.iterdir() if d.is_dir()}
-        nuevos = derive_topics(cfg, db, analysis, local)
+        nuevos = derive_topics(cfg, db, analysis, local_module_names(dest))
 
         db.set_status(name, "done", analysis["calidad"])
         ok = sum(e["outcome"] == "ok" for e in experiments)

@@ -240,7 +240,10 @@ class TestHabilidades(unittest.TestCase):
             n = lambda repo: db.conn.execute("SELECT COUNT(*) FROM experiments WHERE repo=?", (repo,)).fetchone()[0]
             aplicadas = {r[0] for r in db.conn.execute("SELECT repo FROM traces WHERE kind='skill_aplicada'")}
             self.assertGreaterEqual(len(aplicadas), 3)
-            self.assertTrue(all(n(r) == 1 for r in aplicadas))     # pasan al primer intento
+            # con la habilidad aplicada nunca hace falta corregir el módulo a mano (el nº de intentos depende
+            # del azar de la exploración, así que no se compara)
+            corregidos = {r[0] for r in db.conn.execute("SELECT DISTINCT repo FROM experiments WHERE strategy LIKE '%+stub'")}
+            self.assertFalse(aplicadas & corregidos)
             self.assertIn("Efecto directo de las habilidades", bench_report(cfg, db))
 
     def test_bench_pide_mas_datos_si_hay_pocos_repos(self):
@@ -433,6 +436,146 @@ class TestSkillsEstandar(unittest.TestCase):
             self.assertTrue(retirada)
             self.assertEqual(db.promoted_skills("stub"), [])
             self.assertFalse((cfg.base_dir / "skills" / "stub-foo").exists())
+
+
+class TestFallosDeLaEjecucionReal(unittest.TestCase):
+    """Casos sacados de los fallos vistos en la primera ejecución en GitHub Actions."""
+
+    def test_symlinks_rotos_no_rompen_el_analisis_ni_la_copia(self):
+        # En la nube: shutil.Error al copiar fastapi/full-stack-fastapi-template (.claude/skills/* eran symlinks rotos)
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            repo = make_buggy_repo(Path(tmp))
+            os.symlink("no_existe.py", repo / "roto.py")
+            (repo / ".claude" / "skills").mkdir(parents=True)
+            os.symlink("../../no_existe", repo / ".claude" / "skills" / "fastapi")
+            analyze_repo(repo)   # no debe lanzar
+            res = agent.trial_and_error(cfg, DB(cfg.db_path), LOG, 1, "x/y", repo)
+            self.assertTrue(res)
+
+    def test_un_import_de_submodulo_no_crea_un_stub_que_tape_el_paquete(self):
+        # En la nube: "'jc' is not a package" (17 fallos): se creaba jc.py para "No module named 'jc.parsers'"
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, epsilon=0.0)
+            repo = Path(tmp) / "jc_like"
+            (repo / "jc").mkdir(parents=True)
+            (repo / "tests").mkdir()
+            (repo / "jc" / "__init__.py").write_text("")
+            (repo / "tests" / "__init__.py").write_text("")
+            (repo / "tests" / "test_a.py").write_text("import unittest\nfrom jc.parsers import x\n")
+            db = DB(cfg.db_path)
+            res = agent.trial_and_error(cfg, db, LOG, 1, "x/jc", repo)
+            self.assertFalse(any(r["strategy"].endswith("+stub") for r in res))
+            self.assertNotIn("is not a package", "".join(
+                r["stderr"] for r in db.conn.execute("SELECT stderr FROM experiments").fetchall()))
+
+    def test_un_modulo_ausente_de_primer_nivel_sigue_usando_stub(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, epsilon=0.0)
+            repo = Path(tmp) / "r"
+            (repo / "pkg").mkdir(parents=True)
+            (repo / "pkg" / "__init__.py").write_text("")
+            (repo / "pkg" / "core.py").write_text("import libreria_que_no_existe_abc\n")
+            res = agent.trial_and_error(cfg, DB(cfg.db_path), LOG, 1, "x/r", repo)
+            self.assertTrue(any(r["strategy"].endswith("+stub") and r["outcome"] == "ok" for r in res))
+
+    def test_temas_de_curiosidad_ignoran_modulos_propios_en_subcarpetas(self):
+        from analyzer import local_module_names
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            repo = Path(tmp) / "r"
+            (repo / "backend" / "app").mkdir(parents=True)
+            (repo / "backend" / "app" / "main.py").write_text("")
+            self.assertIn("app", local_module_names(repo))
+            analisis = {"calidad": 90, "top_imports": [("app", 9), ("requests", 3)]}
+            self.assertEqual(derive_topics(cfg, DB(cfg.db_path), analisis, local_module_names(repo)), ["python requests"])
+
+    def test_clasificacion_de_los_fallos_que_salian_como_desconocido(self):
+        from sandbox import RunResult
+        mk = lambda rc, err: RunResult(rc, False, 0.1, "", err)
+        self.assertEqual(agent.classify(mk(2, "ImportError while loading conftest '/x/conftest.py'."))[0], "dependencias")
+        self.assertEqual(agent.classify(mk(1, "ImportError: cannot import name 'a' from 'b'"))[0], "importacion")
+        self.assertEqual(agent.classify(mk(5, "no tests ran in 0.01s"))[0], "sin_pruebas")
+        self.assertEqual(agent.classify(mk(1, "ModuleNotFoundError: No module named 'jc.parsers'"))[0], "dependencias")
+
+
+class TestDependencias(unittest.TestCase):
+    PYPROJECT = (
+        '[project]\nname = "app"\n'
+        'dependencies = ["fastapi[standard]<1.0.0,>=0.114.2", "tenacity<9.0.0,>=8.2.5", "email-validator",\n'
+        '  "importlib-metadata; python_version < \'3.10\'", "app @ file:///x", "pkg @ https://x/y.whl"]\n'
+        '[dependency-groups]\ndev = ["pytest<8.0.0,>=7.4.3", {include-group = "otro"}]\n'
+        '[project.optional-dependencies]\ndocs = ["sphinx"]\n')
+
+    def test_encuentra_dependencias_en_un_monorepo_con_pyproject(self):
+        from deps import find_requirements
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "backend").mkdir()
+            (root / "backend" / "pyproject.toml").write_text(self.PYPROJECT)
+            reqs, found = find_requirements(root)
+            nombres = [r.split("[")[0].split("<")[0].split(";")[0].strip() for r in reqs]
+            self.assertEqual(nombres, ["fastapi", "tenacity", "email-validator", "importlib-metadata", "pytest"])
+            self.assertEqual(found, [root / "backend"])
+            self.assertNotIn("sphinx", " ".join(reqs))   # el extra "docs" no se instala
+
+    def test_descarta_lineas_peligrosas(self):
+        from deps import clean_requirement
+        for malo in ("-e .", "--index-url https://evil/simple", "--extra-index-url https://evil", "git+https://github.com/x/y.git",
+                     "pkg @ https://x/y.whl", "pkg@https://x", "./local", "../otro", "pkg; $(rm -rf /)", ""):
+            self.assertIsNone(clean_requirement(malo), malo)
+        self.assertEqual(clean_requirement("requests>=2.0,<3  # http"), "requests>=2.0,<3")
+        self.assertEqual(clean_requirement("numpy==1.26.4 ; python_version >= '3.9'"), "numpy==1.26.4 ; python_version >= '3.9'")
+
+    def test_no_instala_un_paquete_homonimo_del_proyecto_ni_pasa_del_tope(self):
+        from deps import find_requirements, MAX_DEPS
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text('[project]\nname = "mi_lib"\n[project.optional-dependencies]\ntest = ["mi-lib[x]"]\n')
+            (root / "requirements.txt").write_text("\n".join(f"paquete{i}" for i in range(100)))
+            reqs, _ = find_requirements(root)
+            self.assertNotIn("mi-lib", " ".join(reqs))
+            self.assertEqual(len(reqs), MAX_DEPS)
+
+    def test_requirements_dir_incluye_test_pero_no_docs(self):
+        from deps import find_requirements
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "requirements").mkdir()
+            (root / "requirements" / "test.txt").write_text("pytest-mock\n")
+            (root / "requirements" / "docs.txt").write_text("sphinx\n")
+            self.assertEqual(find_requirements(root)[0], ["pytest-mock"])
+
+    def test_si_falla_el_lote_instala_una_a_una_y_solo_wheels(self):
+        import deps
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, install_deps=True)
+            root = Path(tmp) / "work" / "repo"
+            root.mkdir(parents=True)
+            (root / "requirements.txt").write_text("buena-a\nmala-b\n-e .\npkg @ https://x/y.whl\n")
+            llamadas = []
+
+            def falso(cmd, **kw):
+                llamadas.append(cmd)
+                return mock.Mock(returncode=1 if ("mala-b" in cmd and "pip" in cmd and "buena-a" in cmd) or cmd[-1] == "mala-b" else 0)
+
+            with mock.patch("deps.subprocess.run", side_effect=falso):
+                py, extra = deps.prepare_python(cfg, root, LOG)
+            pips = [c for c in llamadas if "pip" in c]
+            self.assertTrue(py.endswith("venv/bin/python"))
+            self.assertEqual(len(pips), 1 + 3)                       # lote + buena-a + mala-b + pytest
+            self.assertTrue(all("--only-binary=:all:" in c for c in pips))
+            self.assertFalse(any("-e" in c or any("://" in a for a in c) for c in pips))
+
+    def test_sin_install_deps_usa_el_interprete_base_pero_anade_src(self):
+        import deps
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, install_deps=False)
+            root = Path(tmp) / "r"
+            (root / "src").mkdir(parents=True)
+            (root / "requirements.txt").write_text("requests\n")
+            py, extra = deps.prepare_python(cfg, root, LOG)
+            self.assertEqual(py, sys.executable)
 
 
 class TestDoctor(unittest.TestCase):

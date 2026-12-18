@@ -14,7 +14,7 @@ def analyze_repo(root: Path) -> dict:
     patterns: set[str] = set()
     smells: Counter = Counter()
     typed_funcs = documented = 0
-    files = [p for p in root.rglob("*.py") if p.stat().st_size < MAX_BYTES][:MAX_FILES]
+    files = [p for p in root.rglob("*.py") if p.is_file() and p.stat().st_size < MAX_BYTES][:MAX_FILES]  # is_file: ignora symlinks rotos
 
     for path in files:
         try:
@@ -59,3 +59,17 @@ def analyze_repo(root: Path) -> dict:
     return {"stats": dict(stats), "top_imports": imports.most_common(8), "patrones": sorted(patterns),
             "malas_practicas": dict(smells), "tiene_readme": bool(readme), "tiene_tests": has_tests,
             "calidad": quality}
+
+
+def local_module_names(root: Path, limit: int = 5000) -> set[str]:
+    """Nombres de carpetas y de archivos .py del repo a cualquier profundidad (para no confundir módulos
+    propios con librerías externas: src/, backend/app/, etc.)."""
+    names: set[str] = set()
+    for i, p in enumerate(root.rglob("*")):
+        if i >= limit:
+            break
+        if p.is_dir():
+            names.add(p.name)
+        elif p.suffix == ".py":
+            names.add(p.stem)
+    return names
