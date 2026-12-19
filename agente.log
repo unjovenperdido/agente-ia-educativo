@@ -136,3 +136,46 @@ shutil.Error: [('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/
 2026-12-18 15:56:34,878 INFO Dependencias instaladas: 8
 2026-12-18 15:56:42,379 INFO === Ciclo 80 (modo real) ===
 2026-12-18 15:56:50,516 INFO Agente detenido limpiamente en el ciclo 80
+2026-12-19 14:59:47,432 INFO Reencolados tras reinicio: 0
+2026-12-19 14:59:47,432 INFO === Ciclo 81 (modo real) ===
+2026-12-19 15:00:01,232 INFO Dependencias instaladas: 12
+2026-12-19 15:00:11,182 INFO === Ciclo 82 (modo real) ===
+2026-12-19 15:00:12,085 INFO Cola: +8 repos nuevos para 'python rich' (pág. 1)
+2026-12-19 15:00:28,213 INFO Dependencias instaladas: 10
+2026-12-19 15:00:39,379 INFO === Ciclo 83 (modo real) ===
+2026-12-19 15:01:00,024 WARNING Instalación por lotes fallida; una a una: 16 de 18
+2026-12-19 15:01:05,271 INFO === Ciclo 84 (modo real) ===
+2026-12-19 15:01:26,491 INFO Dependencias instaladas: 31
+2026-12-19 15:01:32,969 INFO === Ciclo 85 (modo real) ===
+2026-12-19 15:02:18,791 INFO Dependencias instaladas: 27
+2026-12-19 15:02:24,427 INFO === Ciclo 86 (modo real) ===
+2026-12-19 15:02:34,644 INFO Dependencias instaladas: 14
+2026-12-19 15:02:40,383 INFO === Ciclo 87 (modo real) ===
+2026-12-19 15:02:54,683 INFO Dependencias instaladas: 21
+2026-12-19 15:03:05,284 INFO === Ciclo 88 (modo real) ===
+2026-12-19 15:03:14,495 INFO Dependencias instaladas: 10
+2026-12-19 15:03:20,081 INFO === Ciclo 89 (modo real) ===
+2026-12-19 15:03:29,316 INFO Dependencias instaladas: 9
+2026-12-19 15:03:34,501 INFO === Ciclo 90 (modo real) ===
+2026-12-19 15:03:35,227 INFO Cola: +16 repos nuevos para 'python utils' (pág. 1)
+2026-12-19 15:03:48,449 INFO Dependencias instaladas: 22
+2026-12-19 15:03:54,103 INFO === Ciclo 91 (modo real) ===
+2026-12-19 15:04:01,586 INFO === Ciclo 92 (modo real) ===
+2026-12-19 15:04:12,914 INFO Dependencias instaladas: 4
+2026-12-19 15:04:18,080 INFO === Ciclo 93 (modo real) ===
+2026-12-19 15:04:48,758 INFO Dependencias instaladas: 15
+2026-12-19 15:04:55,138 INFO === Ciclo 94 (modo real) ===
+2026-12-19 15:05:05,718 INFO Dependencias instaladas: 7
+2026-12-19 15:05:11,134 INFO === Ciclo 95 (modo real) ===
+2026-12-19 15:06:43,385 WARNING Instalación por lotes fallida; una a una: 10 de 12
+2026-12-19 15:06:51,878 INFO === Ciclo 96 (modo real) ===
+2026-12-19 15:07:09,139 INFO Dependencias instaladas: 10
+2026-12-19 15:07:15,916 INFO === Ciclo 97 (modo real) ===
+2026-12-19 15:07:28,160 INFO Dependencias instaladas: 4
+2026-12-19 15:07:33,366 INFO === Ciclo 98 (modo real) ===
+2026-12-19 15:07:39,285 INFO Dependencias instaladas: 8
+2026-12-19 15:07:44,414 INFO === Ciclo 99 (modo real) ===
+2026-12-19 15:07:52,258 INFO Dependencias instaladas: 4
+2026-12-19 15:07:57,797 INFO === Ciclo 100 (modo real) ===
+2026-12-19 15:08:08,678 INFO Dependencias instaladas: 13
+2026-12-19 15:08:15,066 INFO Agente detenido limpiamente en el ciclo 100
