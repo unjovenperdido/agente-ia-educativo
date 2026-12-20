@@ -1,42 +1,44 @@
 # Estado del agente
 
-Actualizado: 2026-12-19 15:08 UTC · Ciclo actual: 99
+Actualizado: 2026-12-20 15:23 UTC · Ciclo actual: 119
 
 ## Repositorios
-- done: 99
+- done: 119
 - failed: 1
-- pending: 7
+- pending: 5
 
 ## Estrategias de prueba (éxitos / intentos)
-- `import_smoke`: 67 / 97
-- `compileall`: 39 / 39
-- `import_smoke+stub`: 1 / 37
-- `pytest`: 4 / 35
+- `import_smoke`: 76 / 116
+- `compileall`: 47 / 48
+- `import_smoke+stub`: 2 / 45
+- `pytest`: 4 / 43
+- `unittest`: 1 / 38
 - `pytest+stub`: 0 / 29
-- `unittest`: 0 / 27
-- `unittest+stub`: 0 / 24
+- `unittest+stub`: 0 / 26
 
 ## Lecciones por categoría
-- exito: 111
-- correccion: 89
-- desconocido: 44
-- complejidad: 33
-- dependencias: 29
-- seguridad_codigo: 19
-- pruebas: 12
+- exito: 130
+- correccion: 90
+- desconocido: 48
+- complejidad: 44
+- dependencias: 41
+- seguridad_codigo: 31
+- pruebas: 13
+- importacion: 8
+- sin_pruebas: 3
 - timeout: 1
-- sin_pruebas: 1
+- sintaxis: 1
 - error_agente: 1
 
 ## Eficiencia
-- Tiempo medio por ciclo: 11.3s (sandbox: 1.0s)
-- Disco usado (máx.): 6.0 MB · Peticiones a GitHub (sesión máx.): 4
-- Exploración actual (epsilon): 0.19
+- Tiempo medio por ciclo: 12.3s (sandbox: 1.1s)
+- Disco usado (máx.): 6.5 MB · Peticiones a GitHub (sesión máx.): 4
+- Exploración actual (epsilon): 0.31
 
 ## Temas (búsquedas · rendimiento por búsqueda)
+- python utils (curiosidad): 1 búsquedas · 11.43
 - python pytest (curiosidad): 1 búsquedas · 9.85
 - python textual (curiosidad): 1 búsquedas · 9.80
-- python utils (curiosidad): 1 búsquedas · 8.67
 - python mypy (curiosidad): 1 búsquedas · 8.65
 - python cli tool (semilla): 1 búsquedas · 7.27
 - web scraping python (semilla): 1 búsquedas · 6.32
@@ -45,10 +47,11 @@ Actualizado: 2026-12-19 15:08 UTC · Ciclo actual: 99
 
 ## Habilidades aprendidas
 - stub-webview: 1 éxitos / 1 usos (en observación)
+- stub-pytz: 1 éxitos / 1 usos (en observación)
 
 ## Últimos repos estudiados
-- nikhilbadyal/docker-py-revanced (puntuación 77.22, calidad 99.5)
-- zabbix/python-zabbix-utils (puntuación 78.79, calidad 63.3)
-- flaggo/pydu (puntuación 79.05, calidad 47.4)
-- EasternJournalist/utils3d (puntuación 80.81, calidad 74.7)
-- qurit/rt-utils (puntuación 80.9, calidad 70.8)
+- ahujasid/mcp-for-blender (puntuación 89.46, calidad 56.2)
+- sansan0/TrendRadar (puntuación 91.03, calidad 89.5)
+- meejah/txtorcon (puntuación 60.55, calidad 47.4)
+- scrapinghub/scrapyrt (puntuación 65.97, calidad 43.9)
+- itamarst/eliot (puntuación 71.25, calidad 61.9)
