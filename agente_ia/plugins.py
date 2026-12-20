@@ -24,7 +24,18 @@ from pathlib import Path
 from config import Config
 from sandbox import run as sandbox_run
 
-BIG = 5_000_000  # los informes JSON pueden ser grandes: no se truncan como la salida normal
+BIG = 30_000_000  # los informes JSON pueden ser grandes: no se truncan como la salida normal
+
+
+def _json(text: str, default):
+    """JSON de la salida de una herramienta, tolerando texto antes (avisos, logs). Si no hay JSON, error claro."""
+    text = (text or "").strip()
+    if not text:
+        return default
+    starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
+    if not starts:
+        raise ValueError(f"sin JSON en la salida ({len(text)} caracteres): {text[:60]!r}")
+    return json.JSONDecoder().raw_decode(text[min(starts):])[0]
 
 
 class Tool:
@@ -69,7 +80,7 @@ class Ruff(Tool):
         return ["check", "--output-format", "json", "--no-cache", "--exit-zero", target]
 
     def parse(self, stdout, root):
-        items = json.loads(stdout or "[]")
+        items = _json(stdout, [])
         codes = Counter(i.get("code") or "?" for i in items)
         top = ", ".join(f"{c} ×{n}" for c, n in codes.most_common(3))
         return {"total": len(items), "resumen": f"{len(items)} avisos" + (f" (más frecuentes: {top})" if top else ""),
@@ -85,7 +96,7 @@ class Bandit(Tool):
         return ["-r", target, "-f", "json", "-q", "--exit-zero"]
 
     def parse(self, stdout, root):
-        data = json.loads(stdout or "{}")
+        data = _json(stdout, {})
         res = data.get("results", [])
         sev = Counter(r.get("issue_severity", "?") for r in res)
         tests = Counter(f"{r.get('test_id', '?')}" for r in res)
@@ -104,7 +115,7 @@ class Radon(Tool):
         return ["cc", "-j", "-s", "-n", "C", target]  # solo bloques de rango C o peor
 
     def parse(self, stdout, root):
-        data = json.loads(stdout or "{}")
+        data = _json(stdout, {})
         blocks = [(b.get("complexity", 0), b.get("name", "?"), _rel(f, root))
                   for f, bs in data.items() if isinstance(bs, list) for b in bs if isinstance(b, dict)]
         blocks.sort(reverse=True)
@@ -148,13 +159,15 @@ def run_tools(cfg: Config, root: Path, log, tools: list[Tool] | None = None) -> 
             res = sandbox_run(prefix + tool.cmd(target), Path(neutral), scfg, extra, max_out=BIG)
         if res.timed_out:
             out[tool.name] = {"error": f"superó {cfg.static_timeout_s}s"}
+        elif len(res.stdout) >= BIG:     # el sandbox conserva solo el final: un JSON cortado daría cifras falsas
+            out[tool.name] = {"error": "salida demasiado grande"}
         elif res.returncode not in tool.ok_codes:
             out[tool.name] = {"error": f"salió con código {res.returncode}: {res.stderr.strip()[-120:]}"}
         else:
             try:
                 out[tool.name] = tool.parse(res.stdout, target)
             except Exception as e:  # salida inesperada: se registra, no se propaga
-                out[tool.name] = {"error": f"salida no interpretable ({type(e).__name__})"}
+                out[tool.name] = {"error": f"salida no interpretable ({type(e).__name__}: {str(e)[:100]})"}
         if "error" in out[tool.name]:
             log.warning("Plugin %s: %s", tool.name, out[tool.name]["error"])
     return out

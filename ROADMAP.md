@@ -17,6 +17,13 @@ Los datos mostraron que **los resultados de pruebas no eran fiables**, y por qu�
 | Temas basura (`python myorg`) | Los nombres propios del repo solo se miraban en la raíz | Se buscan a cualquier profundidad |
 | 26 fallos "desconocido" | Categorías sin reconocer | Nuevas: `sin_pruebas`, `importacion`, conftest → `dependencias` |
 
+**Segunda vuelta (20-dic, ciclos 41 a 120, ya con las correcciones anteriores):** `import_smoke` pasó de 49 % a 74 % y los
+stubs de 0/29 a 2/16, y `bandit`/`radon` funcionaron con repos reales (31 y 44 lecciones). Pero `pytest` (3/23) y `unittest` (1/20)
+seguían fallando por librerías de terceros sin instalar (`django`, `twisted`, `typer`, `numpy`... y solo 5 de 27 eran el propio proyecto).
+Causa: muchos repos declaran sus dependencias en Poetry, `setup.py`, `setup.cfg` o `tox.ini`, formatos que no se leían; y los paquetes
+en `bindings/python/` o similares no estaban en el `PYTHONPATH`. Corregido en `deps.py` (`setup.py` se lee con `ast`, nunca se ejecuta).
+También: `JSONDecodeError` en `ruff` y `bandit` (2 veces cada uno) -> lectura tolerante a texto previo y mensajes de error con detalle.
+
 Aún sin verificar en la nube: que la instalación de dependencias (por lotes y una a una) funcione con repos reales.
 Las cifras de éxito de `unittest` y `pytest` de esa primera ejecución (≈0 %) no deben interpretarse como calidad de los repos.
 

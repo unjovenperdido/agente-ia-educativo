@@ -563,7 +563,7 @@ class TestDependencias(unittest.TestCase):
                 py, extra = deps.prepare_python(cfg, root, LOG)
             pips = [c for c in llamadas if "pip" in c]
             self.assertTrue(py.endswith("venv/bin/python"))
-            self.assertEqual(len(pips), 1 + 3)                       # lote + buena-a + mala-b + pytest
+            self.assertEqual(len(pips), 1 + 4)                       # lote + buena-a + mala-b + pytest + setuptools
             self.assertTrue(all("--only-binary=:all:" in c for c in pips))
             self.assertFalse(any("-e" in c or any("://" in a for a in c) for c in pips))
 
@@ -576,6 +576,77 @@ class TestDependencias(unittest.TestCase):
             (root / "requirements.txt").write_text("requests\n")
             py, extra = deps.prepare_python(cfg, root, LOG)
             self.assertEqual(py, sys.executable)
+
+
+class TestFormatosDeDependencias(unittest.TestCase):
+    """Formatos que en la ejecución real dejaban sin instalar django, twisted, typer, numpy..."""
+
+    def _reqs(self, tmp, archivos: dict):
+        from deps import find_requirements
+        root = Path(tmp)
+        for ruta, contenido in archivos.items():
+            p = root / ruta
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(contenido)
+        return find_requirements(root)[0]
+
+    def test_poetry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reqs = self._reqs(tmp, {"pyproject.toml": (
+                '[tool.poetry]\nname = "mi-app"\n[tool.poetry.dependencies]\npython = "^3.10"\n'
+                'django = "^4.2"\nrequests = {version = ">=2", extras = ["socks"]}\n'
+                'opcional = {version = "1", optional = true}\ndesdegit = {git = "https://x/y.git"}\n'
+                '[tool.poetry.group.dev.dependencies]\npytest = "^7"\n[tool.poetry.group.docs.dependencies]\nsphinx = "*"\n')})
+            self.assertEqual(reqs, ["django", "requests[socks]", "pytest"])
+
+    def test_setup_cfg(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reqs = self._reqs(tmp, {"setup.cfg": (
+                "[metadata]\nname = mi_app\n[options]\ninstall_requires =\n    twisted>=22\n    mi-app[x]\n    -e .\n"
+                "[options.extras_require]\ntest =\n    pytest\ndocs =\n    sphinx\n")})
+            self.assertEqual(reqs, ["twisted>=22", "pytest"])
+
+    def test_setup_py_se_lee_sin_ejecutarse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marca = Path(tmp) / "EJECUTADO"
+            reqs = self._reqs(tmp, {"setup.py": (
+                f"open({str(marca)!r}, 'w').write('x')\n"
+                "from setuptools import setup\n"
+                "setup(name='mi-app', install_requires=['typer>=0.9', 'click'],\n"
+                "      extras_require={'test': ['faker'], 'docs': ['sphinx']}, tests_require=['pytest-mock'],\n"
+                "      version=open('VERSION').read())\n")})      # un argumento no literal no debe romper nada
+            self.assertFalse(marca.exists())                            # setup.py NUNCA se ejecuta
+            self.assertEqual(sorted(reqs), sorted(["typer>=0.9", "click", "pytest-mock", "faker"]))   # el orden no importa
+
+    def test_tox_ini(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reqs = self._reqs(tmp, {"tox.ini": (
+                "[testenv]\ndeps =\n    pytest>=7\n    -r requirements.txt\n    {[base]deps}\n    nox\ncommands = pytest\n")})
+            self.assertEqual(reqs, ["pytest>=7", "nox"])
+
+    def test_archivos_ilegibles_no_rompen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reqs = self._reqs(tmp, {"pyproject.toml": "esto no es toml [[[", "setup.py": "def (:", "setup.cfg": "\x00\x01",
+                                    "tox.ini": "[sin cerrar"})
+            self.assertEqual(reqs, [])
+
+    def test_import_roots_cubre_src_backend_y_bindings(self):
+        from deps import import_roots
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for ruta in ("src/paquete_a/__init__.py", "bindings/python/tachyon/__init__.py",
+                         "backend/app/__init__.py", "tests/__init__.py", "docs/conf/__init__.py"):
+                p = root / ruta
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("")
+            roots = {p.relative_to(root).as_posix() for p in import_roots(root, [])}
+            self.assertEqual(roots, {"src", "bindings/python", "backend"})   # tests/ y docs/ no cuentan
+
+    def test_salida_de_plugin_con_texto_antes_del_json(self):
+        from plugins import Ruff, _json
+        self.assertEqual(Ruff().parse("warning: algo\n[{\"code\": \"F401\"}]", "/r")["total"], 1)
+        with self.assertRaises(ValueError):
+            _json("sólo texto, sin json", {})
 
 
 class TestDoctor(unittest.TestCase):
