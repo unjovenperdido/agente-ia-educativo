@@ -24,6 +24,12 @@ Causa: muchos repos declaran sus dependencias en Poetry, `setup.py`, `setup.cfg`
 en `bindings/python/` o similares no estaban en el `PYTHONPATH`. Corregido en `deps.py` (`setup.py` se lee con `ast`, nunca se ejecuta).
 También: `JSONDecodeError` en `ruff` y `bandit` (2 veces cada uno) -> lectura tolerante a texto previo y mensajes de error con detalle.
 
+**Tercera vuelta (ejecución #6, ciclos 121 a 150, con `deps.py` ampliado):** las lecciones de `dependencias` bajaron de 16 a 1 y
+quedan solo módulos sueltos (`playwright`, `chainlit`...). Éxito en pruebas reales (`unittest`+`pytest`): 2 de 9 (22 %) frente a
+4 de 43 (9 %); la muestra es demasiado pequeña para concluir nada. El 28 % de las instalaciones por lote falló y cayó al modo
+una a una (paquetes sin wheel). Nuevo hallazgo: `NO TESTS RAN` (archivos `test*.py` sin pruebas) se contaba como fallo; ahora es
+el resultado `sin_pruebas`, no se pide arreglo al modelo y no entra en las estadísticas de estrategias.
+
 Aún sin verificar en la nube: que la instalación de dependencias (por lotes y una a una) funcione con repos reales.
 Las cifras de éxito de `unittest` y `pytest` de esa primera ejecución (≈0 %) no deben interpretarse como calidad de los repos.
 

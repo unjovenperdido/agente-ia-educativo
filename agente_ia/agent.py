@@ -83,6 +83,17 @@ def pick_strategy(db: DB, cfg: Config, root: Path, tried: set[str]) -> str | Non
     return max(options, key=rate)
 
 
+def outcome_of(res) -> str:
+    """ok | fail | timeout | sin_pruebas. 'Sin pruebas' (pytest exit 5, unittest NO TESTS RAN) no es un fallo del repo."""
+    if res.timed_out:
+        return "timeout"
+    if res.returncode == 0:
+        return "ok"
+    if res.returncode == 5 or "NO TESTS RAN" in res.stderr + res.stdout or "no tests ran" in res.stderr + res.stdout:
+        return "sin_pruebas"
+    return "fail"
+
+
 def classify(res) -> tuple[str, str]:
     """Convierte un fallo técnico en una lección en lenguaje claro."""
     text = res.stderr + res.stdout
@@ -128,7 +139,7 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
                                                   "habilidades": applied})
             cmd = STRATEGIES[strat][1](py)
             res = sandbox_run(cmd, root, cfg, pp)
-            outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
+            outcome = outcome_of(res)
             db.log_experiment(cycle, name, strat, " ".join(cmd[:4]), res, outcome)
             results.append({"strategy": strat, "outcome": outcome, "duration": res.duration})
             if applied and len(results) == 1:  # primer intento: ¿sirvieron las habilidades aplicadas?
@@ -143,7 +154,7 @@ def trial_and_error(cfg: Config, db: DB, log, cycle: int, name: str, repo_dir: P
                     break
                 (stubs / f"{m.group(1)}.py").write_text("# stub creado por el agente\n")
                 res = sandbox_run(cmd, root, cfg, pp)
-                outcome = "timeout" if res.timed_out else ("ok" if res.returncode == 0 else "fail")
+                outcome = outcome_of(res)
                 db.log_experiment(cycle, name, strat + "+stub", " ".join(cmd[:4]), res, outcome)
                 results.append({"strategy": strat + "+stub", "outcome": outcome, "duration": res.duration})
                 db.log_trace(cycle, name, "correccion", {"modulo": m.group(1), "resultado": outcome})

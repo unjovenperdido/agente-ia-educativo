@@ -117,7 +117,7 @@ class DB:
 
     def strong_success_rate(self, window: int = 30):
         """Tasa de éxito reciente de las pruebas 'fuertes'. None si aún hay pocos datos."""
-        rows = self.conn.execute("SELECT strategy, outcome FROM experiments ORDER BY id DESC LIMIT 300").fetchall()
+        rows = self.conn.execute("SELECT strategy, outcome FROM experiments WHERE outcome != 'sin_pruebas' ORDER BY id DESC LIMIT 300").fetchall()
         strong = [r for r in rows if STRENGTH.get(r["strategy"].split("+")[0], 0) >= 0.7
                   and "+llm" not in r["strategy"]][:window]
         if len(strong) < 5:
@@ -182,7 +182,8 @@ class DB:
 
     def strategy_stats(self) -> dict[str, tuple[int, int]]:
         rows = self.conn.execute(
-            "SELECT strategy, SUM(outcome='ok') ok, COUNT(*) n FROM experiments GROUP BY strategy").fetchall()
+            "SELECT strategy, SUM(outcome='ok') ok, COUNT(*) n FROM experiments "
+            "WHERE outcome != 'sin_pruebas' GROUP BY strategy").fetchall()   # 'sin pruebas' no enseña nada sobre la estrategia
         return {r["strategy"]: (r["ok"] or 0, r["n"]) for r in rows}
 
     def lesson_counts(self) -> list[tuple[str, int]]:

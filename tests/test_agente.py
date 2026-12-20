@@ -649,6 +649,32 @@ class TestFormatosDeDependencias(unittest.TestCase):
             _json("sólo texto, sin json", {})
 
 
+class TestSinPruebas(unittest.TestCase):
+    def test_archivo_de_pruebas_vacio_no_cuenta_como_fallo(self):
+        # En la nube: "NO TESTS RAN" se contaba como fallo y ensuciaba el aprendizaje
+        from sandbox import RunResult
+        self.assertEqual(agent.outcome_of(RunResult(5, False, 0.1, "", "NO TESTS RAN")), "sin_pruebas")
+        self.assertEqual(agent.outcome_of(RunResult(5, False, 0.1, "no tests ran in 0.01s", "")), "sin_pruebas")
+        self.assertEqual(agent.outcome_of(RunResult(1, False, 0.1, "", "AssertionError")), "fail")
+        self.assertEqual(agent.outcome_of(RunResult(0, False, 0.1, "", "")), "ok")
+        self.assertEqual(agent.outcome_of(RunResult(-9, True, 9.0, "", "")), "timeout")
+
+    def test_no_se_pide_arreglo_ni_se_cuenta_en_las_estadisticas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, epsilon=0.0)
+            db = DB(cfg.db_path)
+            repo = Path(tmp) / "vacio"
+            (repo / "tests").mkdir(parents=True)
+            (repo / "tests" / "__init__.py").write_text("")
+            (repo / "tests" / "test_nada.py").write_text("# sin ninguna prueba\n")
+            with mock.patch("fixer.available", return_value=True), \
+                 mock.patch("fixer.complete", return_value=patch_json()) as modelo:
+                res = agent.trial_and_error(cfg, db, LOG, 1, "x/vacio", repo)
+            self.assertIn("sin_pruebas", [r["outcome"] for r in res])
+            modelo.assert_not_called()                                   # no hay nada que arreglar
+            self.assertNotIn("unittest", db.strategy_stats())            # y no distorsiona lo que aprende
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())
