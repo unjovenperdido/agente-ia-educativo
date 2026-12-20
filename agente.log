@@ -220,3 +220,70 @@ shutil.Error: [('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/
 2026-12-20 15:23:11,683 INFO === Ciclo 120 (modo real) ===
 2026-12-20 15:23:26,496 INFO Dependencias instaladas: 3
 2026-12-20 15:23:45,713 INFO Agente detenido limpiamente en el ciclo 120
+2026-12-20 18:47:34,725 INFO Reencolados tras reinicio: 0
+2026-12-20 18:47:34,725 INFO === Ciclo 121 (modo real) ===
+2026-12-20 18:47:54,450 INFO Dependencias instaladas: 22
+2026-12-20 18:47:59,830 INFO === Ciclo 122 (modo real) ===
+2026-12-20 18:48:09,985 INFO Dependencias instaladas: 11
+2026-12-20 18:48:15,113 INFO === Ciclo 123 (modo real) ===
+2026-12-20 18:49:05,692 INFO Dependencias instaladas: 20
+2026-12-20 18:49:11,198 INFO === Ciclo 124 (modo real) ===
+2026-12-20 18:49:11,493 INFO Cola: +1 repos nuevos para 'python patchright' (pág. 1)
+2026-12-20 18:49:19,862 INFO Dependencias instaladas: 15
+2026-12-20 18:49:25,020 INFO === Ciclo 125 (modo real) ===
+2026-12-20 18:49:25,420 INFO Cola: +3 repos nuevos para 'python anyio' (pág. 1)
+2026-12-20 18:49:33,567 INFO Dependencias instaladas: 13
+2026-12-20 18:49:38,727 INFO === Ciclo 126 (modo real) ===
+2026-12-20 18:49:58,170 INFO Dependencias instaladas: 23
+2026-12-20 18:50:03,702 INFO === Ciclo 127 (modo real) ===
+2026-12-20 18:50:12,794 INFO Dependencias instaladas: 23
+2026-12-20 18:50:18,328 INFO === Ciclo 128 (modo real) ===
+2026-12-20 18:50:18,606 INFO Cola: +0 repos nuevos para 'python invisible_playwright_mcp' (pág. 1)
+2026-12-20 18:50:23,241 INFO Dependencias instaladas: 4
+2026-12-20 18:50:28,465 INFO === Ciclo 129 (modo real) ===
+2026-12-20 18:50:28,705 INFO Cola: +0 repos nuevos para 'python subsai' (pág. 1)
+2026-12-20 18:50:34,902 INFO === Ciclo 130 (modo real) ===
+2026-12-20 18:50:35,176 INFO Cola: +1 repos nuevos para 'python pysubs2' (pág. 1)
+2026-12-20 18:50:41,793 INFO Dependencias instaladas: 8
+2026-12-20 18:50:46,946 INFO === Ciclo 131 (modo real) ===
+2026-12-20 18:50:47,569 INFO Cola: +8 repos nuevos para 'python whisper' (pág. 1)
+2026-12-20 18:50:52,106 INFO Dependencias instaladas: 6
+2026-12-20 18:50:57,204 INFO === Ciclo 132 (modo real) ===
+2026-12-20 18:53:50,488 WARNING Instalación por lotes fallida; una a una: 19 de 23
+2026-12-20 18:53:56,820 INFO === Ciclo 133 (modo real) ===
+2026-12-20 18:54:18,343 WARNING Instalación por lotes fallida; una a una: 22 de 23
+2026-12-20 18:54:26,204 INFO === Ciclo 134 (modo real) ===
+2026-12-20 18:56:09,846 WARNING Instalación por lotes fallida; una a una: 17 de 20
+2026-12-20 18:56:15,886 INFO === Ciclo 135 (modo real) ===
+2026-12-20 18:56:49,177 WARNING Instalación por lotes fallida; una a una: 25 de 26
+2026-12-20 18:56:54,888 INFO === Ciclo 136 (modo real) ===
+2026-12-20 18:58:12,042 WARNING Instalación por lotes fallida; una a una: 11 de 13
+2026-12-20 18:58:18,230 INFO === Ciclo 137 (modo real) ===
+2026-12-20 18:58:18,952 INFO Cola: +14 repos nuevos para 'python streamlit' (pág. 1)
+2026-12-20 18:58:29,903 INFO === Ciclo 138 (modo real) ===
+2026-12-20 18:59:40,085 WARNING Instalación por lotes fallida; una a una: 51 de 52
+2026-12-20 18:59:47,230 INFO === Ciclo 139 (modo real) ===
+2026-12-20 19:00:18,883 INFO Dependencias instaladas: 23
+2026-12-20 19:00:26,649 INFO === Ciclo 140 (modo real) ===
+2026-12-20 19:00:42,186 INFO Dependencias instaladas: 7
+2026-12-20 19:00:48,098 INFO === Ciclo 141 (modo real) ===
+2026-12-20 19:01:13,373 INFO Dependencias instaladas: 20
+2026-12-20 19:01:18,947 INFO === Ciclo 142 (modo real) ===
+2026-12-20 19:02:30,521 INFO Dependencias instaladas: 13
+2026-12-20 19:02:38,658 INFO === Ciclo 143 (modo real) ===
+2026-12-20 19:02:57,663 INFO Dependencias instaladas: 17
+2026-12-20 19:03:03,687 INFO === Ciclo 144 (modo real) ===
+2026-12-20 19:03:26,555 INFO Dependencias instaladas: 14
+2026-12-20 19:03:32,372 INFO === Ciclo 145 (modo real) ===
+2026-12-20 19:03:53,385 INFO Dependencias instaladas: 22
+2026-12-20 19:03:59,115 INFO === Ciclo 146 (modo real) ===
+2026-12-20 19:04:25,403 WARNING Instalación por lotes fallida; una a una: 18 de 19
+2026-12-20 19:04:30,675 INFO === Ciclo 147 (modo real) ===
+2026-12-20 19:04:45,911 INFO Dependencias instaladas: 7
+2026-12-20 19:04:53,149 INFO === Ciclo 148 (modo real) ===
+2026-12-20 19:05:07,705 INFO Dependencias instaladas: 10
+2026-12-20 19:05:13,651 INFO === Ciclo 149 (modo real) ===
+2026-12-20 19:05:28,080 INFO Dependencias instaladas: 6
+2026-12-20 19:05:33,598 INFO === Ciclo 150 (modo real) ===
+2026-12-20 19:06:00,287 WARNING Instalación por lotes fallida; una a una: 14 de 15
+2026-12-20 19:06:05,853 INFO Agente detenido limpiamente en el ciclo 150
