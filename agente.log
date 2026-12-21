@@ -417,3 +417,132 @@ shutil.Error: [('/home/runner/work/agente-ia-educativo/agente-ia-educativo/data/
 2026-12-21 02:11:48,111 INFO === Ciclo 210 (modo real) ===
 2026-12-21 02:12:21,684 WARNING Instalación por lotes fallida; una a una: 30 de 31
 2026-12-21 02:12:28,814 INFO Agente detenido limpiamente en el ciclo 210
+2026-12-21 02:32:05,797 INFO Reencolados tras reinicio: 0
+2026-12-21 02:32:05,797 INFO === Ciclo 211 (modo real) ===
+2026-12-21 02:33:01,346 INFO Dependencias instaladas: 12
+2026-12-21 02:33:11,181 INFO === Ciclo 212 (modo real) ===
+2026-12-21 02:33:16,994 INFO === Ciclo 213 (modo real) ===
+2026-12-21 02:33:17,546 INFO Cola: +4 repos nuevos para 'python mypy' (pág. 2)
+2026-12-21 02:33:30,123 INFO Dependencias instaladas: 9
+2026-12-21 02:33:35,780 INFO === Ciclo 214 (modo real) ===
+2026-12-21 02:33:43,421 INFO Dependencias instaladas: 5
+2026-12-21 02:33:48,572 INFO === Ciclo 215 (modo real) ===
+2026-12-21 02:34:07,446 INFO Dependencias instaladas: 27
+2026-12-21 02:34:12,872 INFO === Ciclo 216 (modo real) ===
+2026-12-21 02:34:34,744 WARNING Instalación por lotes fallida; una a una: 11 de 12
+2026-12-21 02:34:40,682 INFO === Ciclo 217 (modo real) ===
+2026-12-21 02:34:41,347 INFO Cola: +9 repos nuevos para 'python pytest' (pág. 3)
+2026-12-21 02:34:50,333 INFO Dependencias instaladas: 4
+2026-12-21 02:34:55,481 INFO === Ciclo 218 (modo real) ===
+2026-12-21 02:35:02,504 INFO Dependencias instaladas: 7
+2026-12-21 02:35:07,644 INFO === Ciclo 219 (modo real) ===
+2026-12-21 02:35:50,983 INFO Dependencias instaladas: 27
+2026-12-21 02:35:57,205 INFO === Ciclo 220 (modo real) ===
+2026-12-21 02:37:44,587 INFO Dependencias instaladas: 21
+2026-12-21 02:37:51,432 INFO === Ciclo 221 (modo real) ===
+2026-12-21 02:39:48,070 INFO Dependencias instaladas: 5
+2026-12-21 02:39:57,378 INFO === Ciclo 222 (modo real) ===
+2026-12-21 02:41:08,921 WARNING Instalación por lotes fallida; una a una: 51 de 52
+2026-12-21 02:41:15,859 INFO === Ciclo 223 (modo real) ===
+2026-12-21 02:41:25,605 INFO Dependencias instaladas: 6
+2026-12-21 02:41:30,793 INFO === Ciclo 224 (modo real) ===
+2026-12-21 02:41:31,350 WARNING Plugin ruff: salió con código 2: or at line 9, column 1
+  |
+9 | {{cookiecutter.__package_slug}} = ["py.typed"]
+  | ^
+invalid key-value pair, expected key
+2026-12-21 02:41:36,937 INFO === Ciclo 225 (modo real) ===
+2026-12-21 02:41:44,502 INFO Dependencias instaladas: 8
+2026-12-21 02:41:50,229 INFO === Ciclo 226 (modo real) ===
+2026-12-21 02:41:50,594 INFO Cola: +0 repos nuevos para 'python pytest' (pág. 4)
+2026-12-21 02:42:24,058 WARNING Instalación por lotes fallida; una a una: 9 de 10
+2026-12-21 02:42:30,494 INFO === Ciclo 227 (modo real) ===
+2026-12-21 02:42:31,410 INFO Cola: +12 repos nuevos para 'python cli tool' (pág. 2)
+2026-12-21 02:42:50,059 INFO Dependencias instaladas: 18
+2026-12-21 02:42:55,348 INFO === Ciclo 228 (modo real) ===
+2026-12-21 02:43:29,608 INFO Dependencias instaladas: 19
+2026-12-21 02:43:37,102 INFO === Ciclo 229 (modo real) ===
+2026-12-21 02:44:20,554 WARNING Instalación por lotes fallida; una a una: 27 de 28
+2026-12-21 02:44:27,820 INFO === Ciclo 230 (modo real) ===
+2026-12-21 02:44:47,225 INFO Dependencias instaladas: 19
+2026-12-21 02:44:52,572 INFO === Ciclo 231 (modo real) ===
+2026-12-21 02:45:02,064 INFO Dependencias instaladas: 3
+2026-12-21 02:45:07,736 INFO === Ciclo 232 (modo real) ===
+2026-12-21 02:45:14,760 INFO Dependencias instaladas: 4
+2026-12-21 02:45:19,902 INFO === Ciclo 233 (modo real) ===
+2026-12-21 02:45:53,888 WARNING Instalación por lotes fallida; una a una: 25 de 25
+2026-12-21 02:45:59,242 INFO === Ciclo 234 (modo real) ===
+2026-12-21 02:46:23,194 INFO Dependencias instaladas: 16
+2026-12-21 02:46:29,473 INFO === Ciclo 235 (modo real) ===
+2026-12-21 02:46:45,297 INFO Dependencias instaladas: 15
+2026-12-21 02:46:50,825 INFO === Ciclo 236 (modo real) ===
+2026-12-21 02:47:22,366 WARNING Instalación por lotes fallida; una a una: 26 de 30
+2026-12-21 02:47:28,496 INFO === Ciclo 237 (modo real) ===
+2026-12-21 02:47:43,960 INFO Dependencias instaladas: 15
+2026-12-21 02:47:50,388 INFO === Ciclo 238 (modo real) ===
+2026-12-21 02:47:51,361 INFO Cola: +17 repos nuevos para 'python sqlalchemy' (pág. 2)
+2026-12-21 02:48:20,542 INFO Dependencias instaladas: 7
+2026-12-21 02:48:25,999 INFO === Ciclo 239 (modo real) ===
+2026-12-21 02:48:33,590 INFO === Ciclo 240 (modo real) ===
+2026-12-21 02:49:15,254 WARNING Instalación por lotes fallida; una a una: 37 de 38
+2026-12-21 02:49:22,868 INFO === Ciclo 241 (modo real) ===
+2026-12-21 02:49:42,040 INFO Dependencias instaladas: 11
+2026-12-21 02:49:50,964 INFO === Ciclo 242 (modo real) ===
+2026-12-21 02:51:10,801 WARNING Instalación por lotes fallida; una a una: 28 de 29
+2026-12-21 02:51:17,840 INFO === Ciclo 243 (modo real) ===
+2026-12-21 02:51:38,712 WARNING Instalación por lotes fallida; una a una: 11 de 12
+2026-12-21 02:52:06,431 INFO === Ciclo 244 (modo real) ===
+2026-12-21 02:52:33,523 INFO Dependencias instaladas: 17
+2026-12-21 02:52:42,522 INFO === Ciclo 245 (modo real) ===
+2026-12-21 02:52:55,348 INFO Dependencias instaladas: 17
+2026-12-21 02:53:00,678 INFO === Ciclo 246 (modo real) ===
+2026-12-21 02:53:13,472 INFO Dependencias instaladas: 30
+2026-12-21 02:53:19,586 INFO === Ciclo 247 (modo real) ===
+2026-12-21 02:53:47,888 WARNING Instalación por lotes fallida; una a una: 22 de 24
+2026-12-21 02:53:54,846 INFO === Ciclo 248 (modo real) ===
+2026-12-21 02:54:20,079 WARNING Instalación por lotes fallida; una a una: 12 de 13
+2026-12-21 02:54:25,453 INFO === Ciclo 249 (modo real) ===
+2026-12-21 02:54:45,000 INFO Dependencias instaladas: 24
+2026-12-21 02:54:52,042 INFO === Ciclo 250 (modo real) ===
+2026-12-21 02:55:33,465 INFO Dependencias instaladas: 52
+2026-12-21 02:55:39,198 INFO === Ciclo 251 (modo real) ===
+2026-12-21 02:56:06,403 INFO Dependencias instaladas: 34
+2026-12-21 02:56:11,853 INFO === Ciclo 252 (modo real) ===
+2026-12-21 02:56:35,100 INFO Dependencias instaladas: 24
+2026-12-21 02:56:42,027 INFO === Ciclo 253 (modo real) ===
+2026-12-21 02:56:56,440 INFO Dependencias instaladas: 9
+2026-12-21 02:57:01,714 INFO === Ciclo 254 (modo real) ===
+2026-12-21 02:57:16,256 INFO Dependencias instaladas: 21
+2026-12-21 02:57:22,625 INFO === Ciclo 255 (modo real) ===
+2026-12-21 02:57:23,220 INFO Cola: +6 repos nuevos para 'python sqlalchemy' (pág. 3)
+2026-12-21 02:57:44,917 INFO Dependencias instaladas: 22
+2026-12-21 02:57:50,825 INFO === Ciclo 256 (modo real) ===
+2026-12-21 02:57:57,313 INFO === Ciclo 257 (modo real) ===
+2026-12-21 02:58:20,313 INFO Dependencias instaladas: 17
+2026-12-21 02:58:25,658 INFO === Ciclo 258 (modo real) ===
+2026-12-21 02:58:35,923 INFO Dependencias instaladas: 6
+2026-12-21 02:59:19,658 INFO === Ciclo 259 (modo real) ===
+2026-12-21 02:59:45,316 INFO Dependencias instaladas: 29
+2026-12-21 02:59:50,967 INFO === Ciclo 260 (modo real) ===
+2026-12-21 03:00:05,773 WARNING Instalación por lotes fallida; una a una: 9 de 12
+2026-12-21 03:00:10,944 INFO === Ciclo 261 (modo real) ===
+2026-12-21 03:00:11,832 INFO Cola: +13 repos nuevos para 'python selenium' (pág. 2)
+2026-12-21 03:00:18,231 INFO === Ciclo 262 (modo real) ===
+2026-12-21 03:00:38,624 INFO Dependencias instaladas: 15
+2026-12-21 03:00:45,662 INFO === Ciclo 263 (modo real) ===
+2026-12-21 03:01:41,309 WARNING Instalación por lotes fallida; una a una: 25 de 28
+2026-12-21 03:01:47,923 INFO === Ciclo 264 (modo real) ===
+2026-12-21 03:02:22,216 WARNING Instalación por lotes fallida; una a una: 11 de 12
+2026-12-21 03:02:29,237 INFO === Ciclo 265 (modo real) ===
+2026-12-21 03:02:40,077 INFO Dependencias instaladas: 7
+2026-12-21 03:02:47,101 INFO === Ciclo 266 (modo real) ===
+2026-12-21 03:02:56,719 INFO Dependencias instaladas: 4
+2026-12-21 03:03:04,716 INFO === Ciclo 267 (modo real) ===
+2026-12-21 03:03:18,718 INFO Dependencias instaladas: 21
+2026-12-21 03:03:24,747 INFO === Ciclo 268 (modo real) ===
+2026-12-21 03:03:43,233 INFO Dependencias instaladas: 8
+2026-12-21 03:04:08,502 INFO === Ciclo 269 (modo real) ===
+2026-12-21 03:04:33,579 WARNING Instalación por lotes fallida; una a una: 6 de 7
+2026-12-21 03:04:39,850 INFO === Ciclo 270 (modo real) ===
+2026-12-21 03:05:05,446 WARNING Instalación por lotes fallida; una a una: 13 de 14
+2026-12-21 03:05:13,154 INFO Agente detenido limpiamente en el ciclo 270
