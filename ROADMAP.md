@@ -110,3 +110,11 @@ Estándar abierto: [Agent Skills](https://agentskills.io/specification.md). Una 
    voz con Piper, video con ffmpeg. Todas son opcionales y dependen del hardware.
 7. **Exponer la memoria por MCP** para que otras herramientas la consulten (OpenJarvis usa MCP y A2A).
 8. **Panel web estático** (HTML en la rama `estado`) con el progreso, en lugar de solo `STATUS.md`.
+
+### Cuarta ronda (run #7, ciclos 151-210)
+- Pruebas fuertes: 3/27 pasan (11%); el 22% de la ronda anterior era ruido de muestra pequeña.
+- Causa nueva y frecuente: `importlib.metadata.PackageNotFoundError` (ormar, fastcrud, factory_boy: cientos de pruebas
+  fallan a la vez) porque el paquete propio del repo no está instalado. Arreglo: `deps.fake_metadata` crea un
+  `*.dist-info/METADATA` mínimo (solo texto, no se ejecuta nada del repo) en una carpeta del PYTHONPATH.
+- Pendiente de investigar: `ImportError while loading conftest`, incompatibilidades de versiones (flask/werkzeug),
+  `requests` ausente, `bandit` > 60 s en repos grandes, y probar por primera vez el arreglo con modelo local real.

@@ -253,6 +253,32 @@ def import_roots(root: Path, found: list[Path], limit: int = 8, max_depth: int =
     return roots
 
 
+def own_names(root: Path) -> list[str]:
+    """Nombres de distribución que declara el propio repo (sin ejecutar nada)."""
+    names: list[str] = []
+    dirs = [root] + sorted(d for d in root.iterdir() if d.is_dir() and not d.is_symlink()
+                           and not d.name.startswith(".") and d.name not in SKIP_DIRS)[:30]
+    for d in dirs:
+        for fname, reader in (("pyproject.toml", _pyproject), ("setup.cfg", _setup_cfg), ("setup.py", _setup_py)):
+            p = d / fname
+            if p.is_file() and not p.is_symlink():
+                name, _ = reader(p)
+                if name and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", name) and name not in names:
+                    names.append(name)
+    return names[:5]
+
+
+def fake_metadata(root: Path, dest: Path) -> list[Path]:
+    """Metadatos mínimos (dist-info) del propio repo: así `importlib.metadata.version("pkg")` no falla
+    aunque el paquete no esté instalado. Es solo un archivo de texto; no se ejecuta código del repo."""
+    names = own_names(root)
+    for n in names:
+        d = dest / f"{re.sub(r'[-_.]+', '_', n)}-0.0.0.dist-info"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {n}\nVersion: 0.0.0\n")
+    return [dest] if names else []
+
+
 def _pip(py: str, args: list[str], timeout: int, env: dict) -> bool:
     try:
         r = subprocess.run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--no-input",
@@ -266,6 +292,10 @@ def prepare_python(cfg: Config, root: Path, log) -> tuple[str, list[Path]]:
     """(intérprete a usar, carpetas extra de PYTHONPATH). Con install_deps crea un venv con las dependencias."""
     reqs, found = find_requirements(root)
     extra = import_roots(root, found)
+    try:
+        extra += fake_metadata(root, root.parent / "_meta")
+    except OSError:
+        pass
     if not cfg.install_deps or not reqs:
         return sys.executable, extra
     venv = root.parent / "venv"

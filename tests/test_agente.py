@@ -675,6 +675,33 @@ class TestSinPruebas(unittest.TestCase):
             self.assertNotIn("unittest", db.strategy_stats())            # y no distorsiona lo que aprende
 
 
+class TestMetadatosDelPaquetePropio(unittest.TestCase):
+    def test_version_del_propio_paquete_no_falla(self):
+        # Fallo real (run #7): importlib.metadata.version("ormar") -> PackageNotFoundError en ~314 pruebas
+        import subprocess
+        from deps import fake_metadata, own_names
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            (repo / "pyproject.toml").write_text('[project]\nname = "mi-paquete"\nversion = "1.2"\n')
+            self.assertEqual(own_names(repo), ["mi-paquete"])
+            dest = Path(tmp) / "_meta"
+            paths = fake_metadata(repo, dest)
+            self.assertEqual(paths, [dest])
+            out = subprocess.run([sys.executable, "-I", "-c",
+                                  "import sys; sys.path.insert(0, sys.argv[1]);"
+                                  "from importlib.metadata import version; print(version('mi-paquete'))", str(dest)],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), "0.0.0", out.stderr)
+
+    def test_sin_nombre_no_crea_nada(self):
+        from deps import fake_metadata
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            self.assertEqual(fake_metadata(repo, Path(tmp) / "_meta"), [])
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())
