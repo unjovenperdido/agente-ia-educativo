@@ -589,3 +589,66 @@ invalid key-value pair, expected key
 2026-12-21 19:04:40,254 INFO === Ciclo 290 (modo real) ===
 2026-12-21 19:05:02,576 INFO Dependencias instaladas: 15
 2026-12-21 19:05:28,055 INFO Agente detenido limpiamente en el ciclo 290
+2026-12-21 22:46:42,385 INFO Reencolados tras reinicio: 0
+2026-12-21 22:46:42,385 INFO === Ciclo 291 (modo real) ===
+2026-12-21 22:47:26,927 INFO Dependencias instaladas: 25
+2026-12-21 22:49:39,290 INFO === Ciclo 292 (modo real) ===
+2026-12-21 22:50:01,578 INFO Dependencias instaladas: 35
+2026-12-21 22:51:47,331 INFO === Ciclo 293 (modo real) ===
+2026-12-21 22:51:54,691 INFO Dependencias instaladas: 11
+2026-12-21 22:53:37,572 INFO === Ciclo 294 (modo real) ===
+2026-12-21 22:53:50,253 INFO Dependencias instaladas: 13
+2026-12-21 22:55:35,666 INFO === Ciclo 295 (modo real) ===
+2026-12-21 22:55:45,070 INFO Dependencias instaladas: 12
+2026-12-21 22:57:25,636 INFO === Ciclo 296 (modo real) ===
+2026-12-21 22:59:00,750 INFO === Ciclo 297 (modo real) ===
+2026-12-21 22:59:27,382 INFO Dependencias instaladas: 14
+2026-12-21 23:03:42,393 INFO === Ciclo 298 (modo real) ===
+2026-12-21 23:03:50,298 INFO Dependencias instaladas: 11
+2026-12-21 23:05:30,456 INFO === Ciclo 299 (modo real) ===
+2026-12-21 23:05:31,181 INFO Cola: +11 repos nuevos para 'python cli tool' (pág. 5)
+2026-12-21 23:05:39,373 INFO Dependencias instaladas: 5
+2026-12-21 23:07:51,336 INFO === Ciclo 300 (modo real) ===
+2026-12-21 23:09:05,578 WARNING Instalación por lotes fallida; una a una: 51 de 52
+2026-12-21 23:12:55,257 INFO === Ciclo 301 (modo real) ===
+2026-12-21 23:14:40,031 INFO === Ciclo 302 (modo real) ===
+2026-12-21 23:14:46,784 INFO Dependencias instaladas: 9
+2026-12-21 23:16:26,297 INFO === Ciclo 303 (modo real) ===
+2026-12-21 23:18:05,292 INFO === Ciclo 304 (modo real) ===
+2026-12-21 23:18:10,748 INFO Dependencias instaladas: 4
+2026-12-21 23:19:52,719 INFO === Ciclo 305 (modo real) ===
+2026-12-21 23:20:10,107 INFO Dependencias instaladas: 52
+2026-12-21 23:22:07,114 INFO === Ciclo 306 (modo real) ===
+2026-12-21 23:22:15,813 INFO Dependencias instaladas: 14
+2026-12-21 23:24:03,501 INFO === Ciclo 307 (modo real) ===
+2026-12-21 23:24:19,766 WARNING Instalación por lotes fallida; una a una: 14 de 16
+2026-12-21 23:26:14,963 INFO === Ciclo 308 (modo real) ===
+2026-12-21 23:26:30,104 INFO Dependencias instaladas: 12
+2026-12-21 23:28:17,985 INFO === Ciclo 309 (modo real) ===
+2026-12-21 23:28:27,332 INFO Dependencias instaladas: 9
+2026-12-21 23:30:29,920 INFO === Ciclo 310 (modo real) ===
+2026-12-21 23:30:30,178 INFO Cola: +0 repos nuevos para 'python textual' (pág. 3)
+2026-12-21 23:30:40,295 INFO Dependencias instaladas: 13
+2026-12-21 23:34:25,090 INFO === Ciclo 311 (modo real) ===
+2026-12-21 23:34:25,360 INFO Cola: +0 repos nuevos para 'python cli tool' (pág. 6)
+2026-12-21 23:35:14,841 INFO Dependencias instaladas: 10
+2026-12-21 23:37:06,602 INFO === Ciclo 312 (modo real) ===
+2026-12-21 23:37:06,846 INFO Cola: +0 repos nuevos para 'python streamlit' (pág. 3)
+2026-12-21 23:37:12,190 INFO === Ciclo 313 (modo real) ===
+2026-12-21 23:37:12,823 INFO Cola: +6 repos nuevos para 'web scraping python' (pág. 2)
+2026-12-21 23:37:19,107 INFO Dependencias instaladas: 8
+2026-12-21 23:39:14,163 INFO === Ciclo 314 (modo real) ===
+2026-12-21 23:39:26,385 INFO Dependencias instaladas: 8
+2026-12-21 23:41:26,747 INFO === Ciclo 315 (modo real) ===
+2026-12-21 23:41:33,294 INFO Dependencias instaladas: 5
+2026-12-21 23:43:16,836 INFO === Ciclo 316 (modo real) ===
+2026-12-21 23:43:52,543 WARNING Instalación por lotes fallida; una a una: 46 de 52
+2026-12-21 23:45:56,260 INFO === Ciclo 317 (modo real) ===
+2026-12-21 23:45:56,495 INFO Cola: +0 repos nuevos para 'python sqlalchemy' (pág. 4)
+2026-12-21 23:47:44,545 INFO === Ciclo 318 (modo real) ===
+2026-12-21 23:47:45,517 INFO Cola: +10 repos nuevos para 'python rich' (pág. 2)
+2026-12-21 23:48:05,899 INFO Dependencias instaladas: 21
+2026-12-21 23:49:51,547 INFO === Ciclo 319 (modo real) ===
+2026-12-21 23:50:01,674 INFO Dependencias instaladas: 5
+2026-12-21 23:51:44,808 INFO === Ciclo 320 (modo real) ===
+2026-12-21 23:55:35,996 INFO Agente detenido limpiamente en el ciclo 320
