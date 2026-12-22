@@ -652,3 +652,49 @@ invalid key-value pair, expected key
 2026-12-21 23:50:01,674 INFO Dependencias instaladas: 5
 2026-12-21 23:51:44,808 INFO === Ciclo 320 (modo real) ===
 2026-12-21 23:55:35,996 INFO Agente detenido limpiamente en el ciclo 320
+2026-12-22 16:47:39,888 INFO Reencolados tras reinicio: 0
+2026-12-22 16:47:39,888 INFO === Ciclo 321 (modo real) ===
+2026-12-22 16:47:55,151 INFO Dependencias instaladas: 38
+2026-12-22 16:51:57,343 INFO === Ciclo 322 (modo real) ===
+2026-12-22 16:52:04,004 INFO Dependencias instaladas: 3
+2026-12-22 16:56:15,653 INFO === Ciclo 323 (modo real) ===
+2026-12-22 16:56:25,182 INFO Dependencias instaladas: 10
+2026-12-22 16:58:10,324 INFO === Ciclo 324 (modo real) ===
+2026-12-22 16:58:25,253 INFO Dependencias instaladas: 12
+2026-12-22 17:00:18,099 INFO === Ciclo 325 (modo real) ===
+2026-12-22 17:00:27,492 INFO Dependencias instaladas: 5
+2026-12-22 17:02:11,020 INFO === Ciclo 326 (modo real) ===
+2026-12-22 17:02:31,724 WARNING Instalación por lotes fallida; una a una: 13 de 15
+2026-12-22 17:04:27,762 INFO === Ciclo 327 (modo real) ===
+2026-12-22 17:04:28,794 INFO Cola: +11 repos nuevos para 'python selenium' (pág. 3)
+2026-12-22 17:06:27,403 INFO === Ciclo 328 (modo real) ===
+2026-12-22 17:06:39,534 INFO Dependencias instaladas: 6
+2026-12-22 17:08:23,696 INFO === Ciclo 329 (modo real) ===
+2026-12-22 17:08:35,876 INFO Dependencias instaladas: 10
+2026-12-22 17:13:24,753 INFO === Ciclo 330 (modo real) ===
+2026-12-22 17:13:36,571 INFO Dependencias instaladas: 5
+2026-12-22 17:17:30,737 INFO === Ciclo 331 (modo real) ===
+2026-12-22 17:17:39,799 INFO Dependencias instaladas: 5
+2026-12-22 17:19:27,556 INFO === Ciclo 332 (modo real) ===
+2026-12-22 17:20:12,923 WARNING Instalación por lotes fallida; una a una: 30 de 32
+2026-12-22 17:22:34,194 INFO === Ciclo 333 (modo real) ===
+2026-12-22 17:23:04,611 INFO Dependencias instaladas: 14
+2026-12-22 17:25:19,176 INFO === Ciclo 334 (modo real) ===
+2026-12-22 17:25:36,252 WARNING Instalación por lotes fallida; una a una: 10 de 11
+2026-12-22 17:27:38,409 INFO === Ciclo 335 (modo real) ===
+2026-12-22 17:27:39,793 WARNING Plugin vulture: salió con código 1: rs__TeslaPy/menu.py:200: expected an indented block after class definition on line 199 at "def __init__(self, vehicle):"
+2026-12-22 17:27:49,906 INFO Dependencias instaladas: 9
+2026-12-22 17:29:46,766 INFO === Ciclo 336 (modo real) ===
+2026-12-22 17:29:58,394 INFO Dependencias instaladas: 11
+2026-12-22 17:31:38,434 INFO === Ciclo 337 (modo real) ===
+2026-12-22 17:31:51,566 INFO Dependencias instaladas: 13
+2026-12-22 17:33:52,602 INFO === Ciclo 338 (modo real) ===
+2026-12-22 17:33:53,006 INFO Cola: +1 repos nuevos para 'python rich' (pág. 3)
+2026-12-22 17:34:02,651 INFO Dependencias instaladas: 9
+2026-12-22 17:35:43,975 INFO === Ciclo 339 (modo real) ===
+2026-12-22 17:35:44,270 INFO Cola: +0 repos nuevos para 'python _events' (pág. 2)
+2026-12-22 17:35:57,388 WARNING Instalación por lotes fallida; una a una: 8 de 9
+2026-12-22 17:37:58,596 INFO === Ciclo 340 (modo real) ===
+2026-12-22 17:37:59,439 INFO Cola: +11 repos nuevos para 'python whisper' (pág. 2)
+2026-12-22 17:38:32,097 WARNING Instalación por lotes fallida; una a una: 14 de 22
+2026-12-22 17:42:57,180 INFO Agente detenido limpiamente en el ciclo 340
