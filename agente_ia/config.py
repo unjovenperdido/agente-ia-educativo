@@ -72,6 +72,7 @@ class Config:
     # de OpenAI (llama.cpp server, LM Studio, vLLM...). Sin ninguno, el agente usa plantillas. ---
     ollama_model: str | None = field(default_factory=lambda: os.environ.get("OLLAMA_MODEL"))
     llm_base_url: str | None = field(default_factory=lambda: os.environ.get("LLM_BASE_URL"))  # p. ej. http://127.0.0.1:8080/v1
+    llm_api_key: str | None = field(default_factory=lambda: os.environ.get("LLM_API_KEY"))  # Groq/OpenRouter/Gemini (nivel gratis)
     llm_model: str = field(default_factory=lambda: os.environ.get("LLM_MODEL", "local"))
 
     @property

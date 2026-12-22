@@ -15,11 +15,44 @@ def available(cfg: Config) -> bool:
     return bool(cfg.llm_base_url or cfg.ollama_model)
 
 
+def _headers(cfg: Config) -> dict:
+    h = {"Content-Type": "application/json"}
+    if cfg.llm_api_key:
+        h["Authorization"] = "Bearer " + cfg.llm_api_key
+    return h
+
+
+def chat(cfg: Config, messages: list[dict], max_tokens: int = 700) -> str | None:
+    """Conversación con historial (system/user/assistant). None si no hay modelo o falla."""
+    if not available(cfg):
+        return None
+    try:
+        if cfg.llm_base_url:
+            body = {"model": cfg.llm_model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
+            req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions",
+                                         data=json.dumps(body).encode(), headers=_headers(cfg))
+            with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
+                text = json.load(r)["choices"][0]["message"]["content"]
+        else:
+            msgs = [dict(m) for m in messages]
+            if cfg.ollama_model.startswith("qwen3") and msgs[-1]["role"] == "user":
+                msgs[-1]["content"] += " /no_think"
+            body = {"model": cfg.ollama_model, "messages": msgs, "stream": False,
+                    "options": {"temperature": 0.2, "num_predict": max_tokens}}
+            req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
+                text = json.load(r)["message"]["content"]
+        return THINK.sub("", text).strip() or None
+    except Exception:
+        return None
+
+
 def _openai_compatible(cfg: Config, prompt: str, max_tokens: int) -> str:
     body = json.dumps({"model": cfg.llm_model, "messages": [{"role": "user", "content": prompt}],
                        "temperature": 0.2, "max_tokens": max_tokens}).encode()
     req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions", data=body,
-                                 headers={"Content-Type": "application/json"})
+                                 headers=_headers(cfg))
     with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
         return json.load(r)["choices"][0]["message"]["content"]
 

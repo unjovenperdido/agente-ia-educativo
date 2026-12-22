@@ -70,3 +70,11 @@ Para un servicio local con reinicio automático, mira `deploy/agente.service`.
 - Sin LLM, el aprendizaje es estadístico simple. Con `OLLAMA_MODEL` (local) mejoran las explicaciones.
 - Imágenes con Pillow son tarjetas, no generativas. El video usa ffmpeg (el workflow lo instala); no lo pude probar de extremo a extremo.
 - El estado crece con el tiempo: si la rama `estado` pesa demasiado, se puede reiniciar (el diario se conserva en Markdown).
+
+## Modo asistente (gratis, con herramientas)
+`python agente_ia/agent.py --real --tarea "investiga X y resume"` — bucle de herramientas: búsqueda web, leer URLs,
+archivos (solo en su carpeta de trabajo), Python en sandbox, memoria y habilidades. Desde el móvil: Actions → **Asistente** →
+Run workflow → escribe la tarea; la respuesta sale en el resumen de la ejecución.
+Modelo: `USE_OLLAMA=true` (pequeño, lento, sin cuentas) o un nivel gratuito compatible con OpenAI
+(`LLM_BASE_URL`, `LLM_MODEL`, secreto `LLM_API_KEY`). Límites: un modelo pequeño razona bastante menos que uno grande;
+sin navegador interactivo; sin entrada de imágenes; el `ejecutar_python` NO bloquea la red (úsalo solo en la nube).

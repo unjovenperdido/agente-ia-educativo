@@ -702,6 +702,77 @@ class TestMetadatosDelPaquetePropio(unittest.TestCase):
             self.assertEqual(fake_metadata(repo, Path(tmp) / "_meta"), [])
 
 
+class TestAsistente(unittest.TestCase):
+    def _env(self, tmp):
+        cfg = make_cfg(tmp)
+        cfg.ollama_model = "falso"
+        return cfg, DB(cfg.db_path)
+
+    def test_usa_herramienta_y_termina(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._env(tmp)
+            guion = iter(['```json\n{"herramienta":"escribir_archivo","args":{"ruta":"a.txt","contenido":"hola"}}\n```',
+                          '{"herramienta":"leer_archivo","args":{"ruta":"a.txt"}}',
+                          '{"respuesta":"listo: hola"}'])
+            with mock.patch("asistente.chat", side_effect=lambda *a, **k: next(guion)):
+                r = asistente.resolver(cfg, db, "guarda hola")
+            self.assertTrue(r["terminado"])
+            self.assertEqual(r["herramientas"], ["escribir_archivo", "leer_archivo"])
+            self.assertEqual((asistente.workspace(cfg) / "a.txt").read_text(), "hola")
+
+    def test_no_sale_de_la_carpeta_de_trabajo(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._env(tmp)
+            for ruta in ("../../etc/passwd", "/etc/passwd"):
+                with self.assertRaises(ValueError):
+                    asistente.safe_path(cfg, ruta)
+
+    def test_bloquea_urls_internas(self):
+        import asistente
+        for u in ("http://127.0.0.1:11434/", "http://169.254.169.254/latest/meta-data", "file:///etc/passwd",
+                  "http://10.0.0.1/"):
+            with self.assertRaises(ValueError):
+                asistente.url_segura(u)
+
+    def test_formato_invalido_y_limite_de_pasos(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._env(tmp)
+            with mock.patch("asistente.chat", return_value="no soy json"):
+                r = asistente.resolver(cfg, db, "x", max_pasos=3)
+            self.assertFalse(r["terminado"])
+            self.assertEqual(r["pasos"], 3)
+
+    def test_herramienta_inexistente_no_rompe_y_python_en_sandbox(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._env(tmp)
+            guion = iter(['{"herramienta":"borrar_todo","args":{}}',
+                          '{"herramienta":"ejecutar_python","args":{"codigo":"print(6*7)"}}',
+                          '{"respuesta":"42"}'])
+            with mock.patch("asistente.chat", side_effect=lambda *a, **k: next(guion)):
+                r = asistente.resolver(cfg, db, "6*7")
+            self.assertTrue(r["terminado"])
+            self.assertEqual(r["herramientas"], ["ejecutar_python"])   # la inexistente no cuenta
+            self.assertIn("42", asistente.t_ejecutar_python(cfg, db, codigo="print(6*7)"))
+
+    def test_sin_modelo_lo_dice(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            cfg.ollama_model = cfg.llm_base_url = None
+            r = asistente.resolver(cfg, DB(cfg.db_path), "hola")
+            self.assertFalse(r["terminado"])
+
+    def test_parse_y_html(self):
+        import asistente
+        self.assertEqual(asistente.parse_accion('texto {"respuesta":"x"} fin'), {"respuesta": "x"})
+        self.assertIsNone(asistente.parse_accion("nada"))
+        self.assertEqual(asistente.html_a_texto("<p>Hola <script>mal()</script><b>mundo</b></p>"), "Hola mundo")
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())

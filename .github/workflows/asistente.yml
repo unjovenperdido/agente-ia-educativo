@@ -1,0 +1,53 @@
+# Dale una tarea al asistente desde el móvil: Actions → "Asistente" → Run workflow → escribe la tarea.
+# La respuesta aparece en el resumen de la ejecución (y como artefacto). Gratis en repos públicos.
+# Modelo (elige UNO en Settings → Secrets and variables → Actions):
+#   a) Variable USE_OLLAMA=true (modelo pequeño en la CPU del runner; lento pero sin cuentas), o
+#   b) Variables LLM_BASE_URL y LLM_MODEL + secreto LLM_API_KEY (nivel gratuito de Groq/OpenRouter/Gemini: más rápido y listo).
+name: Asistente
+on:
+  workflow_dispatch:
+    inputs:
+      tarea:
+        description: "¿Qué quieres que haga?"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: asistente
+  cancel-in-progress: false
+jobs:
+  tarea:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ollama (opcional)
+        if: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' }}
+        env:
+          MODELO: ${{ vars.OLLAMA_MODEL || 'qwen3:4b' }}
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve >/tmp/ollama.log 2>&1 &)
+          for i in $(seq 1 30); do curl -s localhost:11434 >/dev/null && break; sleep 2; done
+          ollama pull "$MODELO"
+      - name: Resolver la tarea
+        env:
+          TAREA: ${{ github.event.inputs.tarea }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' && (vars.OLLAMA_MODEL || 'qwen3:4b') || '' }}
+        run: |
+          python agente_ia/agent.py --real --home ./estado --tarea "$TAREA" | tee respuesta.txt
+          { echo "## Tarea"; echo; echo "$TAREA"; echo; echo "## Respuesta"; echo; cat respuesta.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: respuesta
+          path: |
+            respuesta.txt
+            estado/asistente/respuestas/

@@ -1,0 +1,245 @@
+"""Modo asistente: el agente usa herramientas para cumplir una tarea que tú le das (bucle ReAct).
+
+Es la versión gratuita y acotada de un asistente con herramientas. Qué puede hacer:
+  buscar_web, leer_url, listar/leer/escribir archivos (solo en su carpeta de trabajo), ejecutar_python
+  (en la sandbox con límites), recordar/buscar_memoria (SQLite+FTS5) y habilidades (SKILL.md).
+Qué NO puede hacer (límites honestos): no es tan capaz como un modelo grande; con un modelo pequeño
+local (CPU) razona menos y es lento; sin navegador interactivo, sin imágenes de entrada.
+El modelo responde SIEMPRE con un objeto JSON: {"herramienta": "...", "args": {...}} o {"respuesta": "..."}
+(protocolo en texto: funciona con cualquier modelo, también pequeños, sin 'function calling' nativo).
+"""
+from __future__ import annotations
+
+import html
+import ipaddress
+import json
+import re
+import socket
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from config import Config
+from db import DB
+from llm import available, chat
+from memory import recall
+from sandbox import run as sandbox_run
+
+MAX_PASOS = 12
+OBS_MAX = 3000          # caracteres de observación que ve el modelo
+WEB_MAX = 300_000       # bytes máximos por página
+UA = "agente-ia-educativo/1.0 (+https://github.com/unjovenperdido/agente-ia-educativo)"
+
+
+# ---------- utilidades de seguridad ----------
+def workspace(cfg: Config) -> Path:
+    w = cfg.base_dir / "asistente" / "trabajo"
+    w.mkdir(parents=True, exist_ok=True)
+    return w
+
+
+def safe_path(cfg: Config, rel: str) -> Path:
+    """Ruta dentro de la carpeta de trabajo; rechaza .. , rutas absolutas y enlaces que escapen."""
+    base = workspace(cfg).resolve()
+    p = (base / rel).resolve()
+    if p != base and base not in p.parents:
+        raise ValueError("ruta fuera de la carpeta de trabajo")
+    return p
+
+
+def url_segura(url: str) -> str:
+    """Solo http(s) hacia IPs públicas (evita que el modelo llegue a servicios internos/metadatos de la nube)."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError("solo se permiten URLs http/https")
+    for info in socket.getaddrinfo(u.hostname, None):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise ValueError("dirección no pública bloqueada")
+    return url
+
+
+def _get(url: str, data: bytes | None = None, timeout: int = 20) -> str:
+    class NoPrivateRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            url_segura(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+    opener = urllib.request.build_opener(NoPrivateRedirect)
+    req = urllib.request.Request(url_segura(url), data=data, headers={"User-Agent": UA})
+    with opener.open(req, timeout=timeout) as r:
+        raw = r.read(WEB_MAX)
+        charset = r.headers.get_content_charset() or "utf-8"
+    return raw.decode(charset, errors="replace")
+
+
+def html_a_texto(h: str) -> str:
+    h = re.sub(r"(?is)<(script|style|noscript|svg|head)\b.*?</\1>", " ", h)
+    h = re.sub(r"(?s)<[^>]+>", " ", h)
+    return re.sub(r"\s+", " ", html.unescape(h)).strip()
+
+
+# ---------- herramientas ----------
+def t_buscar_web(cfg, db, query: str = "", **_) -> str:
+    q = urllib.parse.quote_plus(str(query)[:200])
+    out: list[str] = []
+    try:
+        page = _get("https://html.duckduckgo.com/html/", data=f"q={q}".encode())
+        for m in re.finditer(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
+            href = html.unescape(m.group(1))
+            mm = re.search(r"uddg=([^&]+)", href)
+            href = urllib.parse.unquote(mm.group(1)) if mm else href
+            out.append(f"- {html_a_texto(m.group(2))} — {href}")
+            if len(out) >= 6:
+                break
+    except Exception as e:
+        out.append(f"(DuckDuckGo no respondió: {type(e).__name__})")
+    if not out or out[0].startswith("(Duck"):
+        try:   # respaldo: Wikipedia
+            j = json.loads(_get(f"https://es.wikipedia.org/w/api.php?action=opensearch&limit=5&format=json&search={q}"))
+            out += [f"- {t} — {u}" for t, u in zip(j[1], j[3])]
+        except Exception as e:
+            out.append(f"(Wikipedia tampoco: {type(e).__name__})")
+    return "\n".join(out) or "sin resultados"
+
+
+def t_leer_url(cfg, db, url: str = "", **_) -> str:
+    return html_a_texto(_get(str(url)))[:OBS_MAX]
+
+
+def t_listar_archivos(cfg, db, **_) -> str:
+    base = workspace(cfg)
+    files = sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file())[:100]
+    return "\n".join(files) or "(carpeta de trabajo vacía)"
+
+
+def t_leer_archivo(cfg, db, ruta: str = "", **_) -> str:
+    return safe_path(cfg, str(ruta)).read_text(errors="replace")[:OBS_MAX]
+
+
+def t_escribir_archivo(cfg, db, ruta: str = "", contenido: str = "", **_) -> str:
+    if len(str(contenido)) > 200_000:
+        raise ValueError("archivo demasiado grande")
+    p = safe_path(cfg, str(ruta))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(str(contenido))
+    return f"escrito {p.relative_to(workspace(cfg).resolve())} ({len(str(contenido))} caracteres)"
+
+
+def t_ejecutar_python(cfg, db, codigo: str = "", **_) -> str:
+    base = workspace(cfg)
+    script = base / "_tarea.py"
+    script.write_text(str(codigo))
+    res = sandbox_run(["python3", "-I", str(script.name)], base, cfg)
+    script.unlink(missing_ok=True)
+    if res.timed_out:
+        return f"TIEMPO AGOTADO ({cfg.sandbox_timeout_s}s)"
+    return f"código de salida {res.returncode}\n{res.stdout}\n{res.stderr}".strip()[:OBS_MAX]
+
+
+def t_recordar(cfg, db, texto: str = "", **_) -> str:
+    db.index("nota_asistente", f"asistente/{int(time.time())}", str(texto)[:2000])
+    return "guardado en la memoria"
+
+
+def t_buscar_memoria(cfg, db, consulta: str = "", **_) -> str:
+    hits = recall(db, str(consulta), 5)
+    return "\n".join(f"- [{h['kind']}] {h['ref']}: {h['snippet']}" for h in hits) or "sin recuerdos relevantes"
+
+
+def skills_dir(cfg: Config) -> Path:
+    return cfg.base_dir / "skills"
+
+
+def t_listar_habilidades(cfg, db, **_) -> str:
+    d = skills_dir(cfg)
+    names = sorted(p.parent.name for p in d.glob("*/SKILL.md")) if d.is_dir() else []
+    return "\n".join(names) or "(aún no hay habilidades aprendidas)"
+
+
+def t_leer_habilidad(cfg, db, nombre: str = "", **_) -> str:
+    if not re.fullmatch(r"[a-z0-9-]{1,64}", str(nombre)):
+        raise ValueError("nombre de habilidad inválido")
+    return (skills_dir(cfg) / str(nombre) / "SKILL.md").read_text(errors="replace")[:OBS_MAX]
+
+
+HERRAMIENTAS = {
+    "buscar_web": (t_buscar_web, 'query: texto a buscar'),
+    "leer_url": (t_leer_url, 'url: página http(s) pública; devuelve su texto'),
+    "listar_archivos": (t_listar_archivos, 'sin argumentos'),
+    "leer_archivo": (t_leer_archivo, 'ruta: relativa a la carpeta de trabajo'),
+    "escribir_archivo": (t_escribir_archivo, 'ruta, contenido'),
+    "ejecutar_python": (t_ejecutar_python, 'codigo: script Python (límites de tiempo y memoria; solo librería estándar)'),
+    "recordar": (t_recordar, 'texto: hecho útil para el futuro'),
+    "buscar_memoria": (t_buscar_memoria, 'consulta: busca en lo aprendido antes'),
+    "listar_habilidades": (t_listar_habilidades, 'sin argumentos'),
+    "leer_habilidad": (t_leer_habilidad, 'nombre'),
+}
+
+
+def sistema() -> str:
+    lista = "\n".join(f'- {n}: {d}' for n, (_, d) in HERRAMIENTAS.items())
+    return ("Eres un asistente que cumple tareas usando herramientas. Responde SIEMPRE con UN solo objeto JSON, sin texto extra.\n"
+            'Para usar una herramienta: {"herramienta": "nombre", "args": {...}}\n'
+            'Para terminar: {"respuesta": "tu respuesta final clara, en el idioma del usuario"}\n'
+            f"Herramientas:\n{lista}\n"
+            "Reglas: usa buscar_web para datos actuales y cita las URLs; verifica cálculos con ejecutar_python; "
+            "no inventes resultados de herramientas; si algo falla, prueba otro enfoque; termina en pocos pasos.")
+
+
+def parse_accion(text: str) -> dict | None:
+    """Primer objeto JSON del texto (tolera ```json y texto alrededor)."""
+    i = text.find("{")
+    if i < 0:
+        return None
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(text[i:])
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int = MAX_PASOS) -> dict:
+    """Bucle ReAct. Devuelve {respuesta, pasos, herramientas, terminado}."""
+    if not available(cfg):
+        return {"respuesta": "No hay modelo configurado (OLLAMA_MODEL o LLM_BASE_URL). Ejecuta --doctor.",
+                "pasos": 0, "herramientas": [], "terminado": False}
+    previo = recall(db, tarea, 3)
+    ctx = ("\nRecuerdos relevantes:\n" + "\n".join(f"- {h['snippet']}" for h in previo)) if previo else ""
+    msgs = [{"role": "system", "content": sistema()}, {"role": "user", "content": f"Tarea: {tarea}{ctx}"}]
+    usadas: list[str] = []
+    for paso in range(1, max_pasos + 1):
+        texto = chat(cfg, msgs)
+        if texto is None:
+            return {"respuesta": "El modelo no respondió.", "pasos": paso - 1, "herramientas": usadas, "terminado": False}
+        accion = parse_accion(texto)
+        msgs.append({"role": "assistant", "content": texto})
+        if accion is None:
+            msgs.append({"role": "user", "content": 'Formato inválido. Responde solo con JSON: {"herramienta":...} o {"respuesta":...}'})
+            continue
+        if "respuesta" in accion:
+            db.log_trace(0, "asistente", "respuesta", {"tarea": tarea[:200], "pasos": paso, "herramientas": usadas})
+            return {"respuesta": str(accion["respuesta"]), "pasos": paso, "herramientas": usadas, "terminado": True}
+        nombre, args = accion.get("herramienta"), accion.get("args") or {}
+        if nombre not in HERRAMIENTAS or not isinstance(args, dict):
+            obs = f"Herramienta desconocida. Disponibles: {', '.join(HERRAMIENTAS)}"
+        else:
+            usadas.append(nombre)
+            try:
+                obs = HERRAMIENTAS[nombre][0](cfg, db, **args)
+            except Exception as e:
+                obs = f"ERROR {type(e).__name__}: {e}"
+            db.log_trace(0, "asistente", "herramienta", {"nombre": nombre, "ok": not obs.startswith("ERROR")})
+        if log:
+            log.info("[asistente] paso %d: %s", paso, nombre)
+        msgs.append({"role": "user", "content": f"Resultado de {nombre}:\n{str(obs)[:OBS_MAX]}"})
+    return {"respuesta": "Llegué al límite de pasos sin terminar.", "pasos": max_pasos, "herramientas": usadas, "terminado": False}
+
+
+def guardar(cfg: Config, tarea: str, r: dict) -> Path:
+    d = cfg.base_dir / "asistente" / "respuestas"
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"{time.strftime('%Y%m%d-%H%M%S')}.md"
+    p.write_text(f"# Tarea\n\n{tarea}\n\n# Respuesta\n\n{r['respuesta']}\n\n---\npasos: {r['pasos']} · "
+                 f"herramientas: {', '.join(r['herramientas']) or 'ninguna'} · terminado: {r['terminado']}\n")
+    return p

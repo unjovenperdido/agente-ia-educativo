@@ -118,3 +118,8 @@ Estándar abierto: [Agent Skills](https://agentskills.io/specification.md). Una 
   `*.dist-info/METADATA` mínimo (solo texto, no se ejecuta nada del repo) en una carpeta del PYTHONPATH.
 - Pendiente de investigar: `ImportError while loading conftest`, incompatibilidades de versiones (flask/werkzeug),
   `requests` ausente, `bandit` > 60 s en repos grandes, y probar por primera vez el arreglo con modelo local real.
+
+### Quinta ronda (runs #8-#10, ciclos 211-320)
+- Pruebas fuertes: pytest 3/20 (4 timeouts), unittest 1/10; sin actividad del modelo local en el log.
+- Nuevo: modo asistente (`asistente.py`, workflow `asistente.yml`). Pendiente: navegador (Playwright), voz/imágenes
+  de entrada, plan→ejecutar→verificar, subagentes, memoria con embeddings.

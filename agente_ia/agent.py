@@ -338,6 +338,7 @@ def main() -> None:
     ap.add_argument("--bench", action="store_true", help="Informe: ¿mejora el agente con la experiencia? y sale")
     ap.add_argument("--doctor", action="store_true", help="Diagnóstico del entorno y sale")
     ap.add_argument("--sleep", type=float, default=None)
+    ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
 
     cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps)
@@ -351,6 +352,13 @@ def main() -> None:
         return
     if a.bench:
         print(bench_report(cfg, DB(cfg.db_path)))
+        return
+    if a.tarea:
+        import asistente
+        db = DB(cfg.db_path)
+        r = asistente.resolver(cfg, db, a.tarea)
+        asistente.guardar(cfg, a.tarea, r)
+        print(r["respuesta"])
         return
     if a.ask:
         print(ask(cfg, DB(cfg.db_path), a.ask))
