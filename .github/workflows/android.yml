@@ -1,0 +1,90 @@
+# App Android (APK firmado). Actions → "App Android" → Run workflow → versión.
+# Firma: para que las actualizaciones se instalen encima de la versión anterior, guarda tu propia clave en
+# Settings → Secrets: ANDROID_KEYSTORE_B64 (base64 del .jks), ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS.
+# Sin esos secretos se genera una clave temporal (el APK funciona, pero cada versión nueva exigirá desinstalar la anterior).
+name: App Android
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión (p. ej. 0.1.0)"
+        required: true
+        default: "0.1.0"
+permissions:
+  contents: read
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: SDK de Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+      - name: Clave de firma
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_SECRET" ] && [ -n "$KS_ALIAS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/firma.jks"
+            echo "FIRMA=propia" >> "$GITHUB_ENV"
+            P="$KS_SECRET"; A="$KS_ALIAS"
+          else
+            P="$(openssl rand -hex 16)"; A="agente"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/firma.jks" -storepass "$P" -keypass "$P" -alias "$A" \
+              -keyalg RSA -keysize 3072 -validity 9125 -dname "CN=Agente IA, O=local" >/dev/null 2>&1
+            echo "FIRMA=temporal" >> "$GITHUB_ENV"
+          fi
+          echo "::add-mask::$P"
+          echo "KS_FILE=$RUNNER_TEMP/firma.jks" >> "$GITHUB_ENV"
+          echo "KS_PASS=$P" >> "$GITHUB_ENV"
+          echo "KEY_PASS=$P" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$A" >> "$GITHUB_ENV"
+      - name: Compilar
+        env:
+          VERSION_NAME: ${{ github.event.inputs.version }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle -p android :app:assembleRelease --no-daemon --stacktrace
+      - name: Verificar firma y preparar archivos
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/agente-ia-$VERSION.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "dist/agente-ia-$VERSION.apk" | tee dist/certificado.txt
+          (cd dist && sha256sum "agente-ia-$VERSION.apk" > SHA256SUMS)
+          echo "$FIRMA" > dist/tipo-firma.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: dist
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          NOTA="Instalar: descarga el APK, ábrelo en el teléfono y permite instalar desde tu navegador/archivos cuando Android lo pida. Verificar: sha256sum -c SHA256SUMS. Firma: $(cat dist/tipo-firma.txt) (si es temporal, las actualizaciones exigen desinstalar la versión anterior)."
+          gh release create "android-v$VERSION" dist/agente-ia-*.apk dist/SHA256SUMS dist/certificado.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Agente IA Android $VERSION" --notes "$NOTA"

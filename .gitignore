@@ -3,3 +3,9 @@ __pycache__/
 agente_ia_data/
 .env
 dist/
+android/.gradle/
+android/build/
+android/app/build/
+*.jks
+*.keystore
+local.properties
