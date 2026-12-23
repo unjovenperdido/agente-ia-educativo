@@ -773,6 +773,95 @@ class TestAsistente(unittest.TestCase):
         self.assertEqual(asistente.html_a_texto("<p>Hola <script>mal()</script><b>mundo</b></p>"), "Hola mundo")
 
 
+class TestEscuela(unittest.TestCase):
+    def _env(self, tmp):
+        cfg = make_cfg(tmp)
+        cfg.ollama_model = "falso"
+        return cfg, DB(cfg.db_path)
+
+    def test_todo_el_curriculo_es_resoluble_y_las_pruebas_son_correctas(self):
+        import escuela
+        from curriculo import EJERCICIOS
+        from referencias import REF
+        self.assertEqual({e["id"] for e in EJERCICIOS}, set(REF))
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, _ = self._env(tmp)
+            for e in EJERCICIOS:
+                self.assertIsNone(escuela.validar(REF[e["id"]], e["firma"]), e["id"])
+                res = escuela.probar(cfg, e, REF[e["id"]])
+                self.assertEqual(res.returncode, 0, f"{e['id']}: {res.stderr[-400:]}")
+
+    def test_una_solucion_incorrecta_falla(self):
+        import escuela
+        from curriculo import POR_ID
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, _ = self._env(tmp)
+            res = escuela.probar(cfg, POR_ID["doble"], "def doble(n):\n    return n + 2\n")
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("AssertionError", res.stderr)
+
+    def test_corrige_con_retroalimentacion_y_aprende(self):
+        import escuela
+        from curriculo import POR_ID
+        from referencias import REF
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._env(tmp)
+            vistos = []
+            respuestas = iter(["```python\ndef es_par(n):\n    return n % 2 == 1\n```",
+                               "```python\n" + REF["es_par"] + "```"])
+
+            def falso(cfg_, msgs, max_tokens=0):
+                vistos.append(msgs[-1]["content"])
+                return next(respuestas)
+            with mock.patch("escuela.chat", side_effect=falso):
+                self.assertTrue(escuela.practicar(cfg, db, POR_ID["es_par"]))
+            self.assertIn("Resultado de las pruebas", vistos[1])          # el 2.º intento vio el error
+            self.assertNotIn("assertIs(es_par", vistos[1])                 # pero no el texto de las pruebas
+            cats = {r["category"] for r in db.conn.execute("SELECT category FROM lessons")}
+            self.assertTrue({"ejercicio_ok", "ejercicio_fallo", "arreglo_aprendido"} <= cats)
+            self.assertTrue(recall(db, "par o impar", 3, kind="ejercicio"))  # queda como ejemplo reutilizable
+
+    def test_rechaza_trampas_antes_de_probar(self):
+        import escuela
+        self.assertIsNotNone(escuela.validar("import sys\ndef doble(n):\n    sys.exit(0)\n", "doble"))
+        self.assertIsNotNone(escuela.validar("def otra(n):\n    return n\n", "doble"))
+        self.assertIsNotNone(escuela.validar("def doble(n):\n    return open('test_ej.py').read()\n", "doble"))
+
+    def test_niveles_se_desbloquean_y_sesion_guarda_progreso(self):
+        import escuela
+        from curriculo import EJERCICIOS
+        from referencias import REF
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._env(tmp)
+            self.assertEqual(escuela.nivel_desbloqueado({}), 1)
+            self.assertEqual(escuela.siguiente({})["nivel"], 1)
+            actual = {}
+
+            def solver(cfg_, msgs, max_tokens=0):
+                for e in EJERCICIOS:
+                    if e["titulo"] in msgs[-1]["content"].split("\n")[0]:
+                        return "```python\n" + REF[e["id"]] + "```"
+            with mock.patch("escuela.chat", side_effect=solver):
+                r = escuela.sesion(cfg, db, max_ejercicios=5)
+            self.assertEqual(len(r["practicados"]), 5)
+            self.assertTrue(all(ok for _, ok in r["practicados"]))
+            self.assertEqual(r["nivel"], 2)                                # los 4 de nivel 1 resueltos
+            self.assertEqual(escuela.progreso(db)["doble"]["resuelto"], True)
+            self.assertTrue((cfg.knowledge_dir / "ESCUELA.md").is_file())
+
+    def test_ejercicio_agotado_no_se_reintenta_sin_fin(self):
+        import escuela
+        p = {e["id"]: {"resuelto": False, "sesiones": escuela.MAX_SESIONES} for e in __import__("curriculo").EJERCICIOS}
+        self.assertIsNone(escuela.siguiente(p))
+
+    def test_sin_modelo(self):
+        import escuela
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            cfg.ollama_model = cfg.llm_base_url = None
+            self.assertIn("error", escuela.sesion(cfg, DB(cfg.db_path)))
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())

@@ -123,3 +123,6 @@ Estándar abierto: [Agent Skills](https://agentskills.io/specification.md). Una 
 - Pruebas fuertes: pytest 3/20 (4 timeouts), unittest 1/10; sin actividad del modelo local en el log.
 - Nuevo: modo asistente (`asistente.py`, workflow `asistente.yml`). Pendiente: navegador (Playwright), voz/imágenes
   de entrada, plan→ejecutar→verificar, subagentes, memoria con embeddings.
+- Escuela (`escuela.py`, `curriculo.py`): siguientes pasos: más ejercicios y niveles, ejercicios generados a partir de
+  repos estudiados, medir si los ejemplos recordados mejoran la tasa de acierto (comparar con/sin recuerdos), y
+  usar lo aprendido en el verificador de arreglos (`fixer.py`).

@@ -78,3 +78,10 @@ Run workflow → escribe la tarea; la respuesta sale en el resumen de la ejecuci
 Modelo: `USE_OLLAMA=true` (pequeño, lento, sin cuentas) o un nivel gratuito compatible con OpenAI
 (`LLM_BASE_URL`, `LLM_MODEL`, secreto `LLM_API_KEY`). Límites: un modelo pequeño razona bastante menos que uno grande;
 sin navegador interactivo; sin entrada de imágenes; el `ejecutar_python` NO bloquea la red (úsalo solo en la nube).
+
+## Escuela de programación
+`python agente_ia/agent.py --real --escuela 5` (o Actions → **Escuela**): el modelo escribe soluciones a ejercicios de
+`curriculo.py` (4 niveles, 15 ejercicios), recibe solo el resultado de pruebas ocultas, corrige hasta 3 veces y guarda lo
+aprendido (ejemplos resueltos + lecciones de errores). Un nivel se desbloquea con ≥ 80 % de aciertos en el anterior.
+Progreso en `conocimiento/ESCUELA.md`. El código que escribe el modelo corre en la sandbox con límites de tiempo.
+Ojo: el modelo no puede "ver" las pruebas, pero un modelo pequeño aprenderá poco; con uno mejor (API gratuita) se nota más.

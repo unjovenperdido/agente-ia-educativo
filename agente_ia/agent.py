@@ -8,6 +8,7 @@ Detener: Ctrl+C o SIGTERM (termina el ciclo actual y guarda el estado).
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import random
 import re
@@ -338,6 +339,7 @@ def main() -> None:
     ap.add_argument("--bench", action="store_true", help="Informe: ¿mejora el agente con la experiencia? y sale")
     ap.add_argument("--doctor", action="store_true", help="Diagnóstico del entorno y sale")
     ap.add_argument("--sleep", type=float, default=None)
+    ap.add_argument("--escuela", type=int, metavar="N", help="Practica N ejercicios de programación y sale")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
 
@@ -352,6 +354,10 @@ def main() -> None:
         return
     if a.bench:
         print(bench_report(cfg, DB(cfg.db_path)))
+        return
+    if a.escuela:
+        import escuela
+        print(json.dumps(escuela.sesion(cfg, DB(cfg.db_path), a.escuela), ensure_ascii=False))
         return
     if a.tarea:
         import asistente

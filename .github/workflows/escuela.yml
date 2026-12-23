@@ -1,0 +1,95 @@
+# Escuela de programación: el agente practica ejercicios con pruebas ocultas y aprende de sus errores.
+# Actions → "Escuela" → Run workflow. El progreso se guarda en la rama "estado" (junto al resto de su memoria).
+# Necesita un modelo: USE_OLLAMA=true, o LLM_BASE_URL + LLM_MODEL + secreto LLM_API_KEY (ver README).
+name: Escuela
+on:
+  workflow_dispatch:
+    inputs:
+      ejercicios:
+        description: "Ejercicios a practicar"
+        required: false
+        default: "5"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: estado-agente      # comparte cola con el resto para no pisar la rama estado
+  cancel-in-progress: false
+jobs:
+  practicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recuperar estado anterior
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: estado
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ollama (opcional)
+        if: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' }}
+        env:
+          MODELO: ${{ vars.OLLAMA_MODEL || 'qwen3:4b' }}
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve >/tmp/ollama.log 2>&1 &)
+          for i in $(seq 1 30); do curl -s localhost:11434 >/dev/null && break; sleep 2; done
+          ollama pull "$MODELO"
+      - name: Practicar
+        env:
+          N: ${{ github.event.inputs.ejercicios || '5' }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' && (vars.OLLAMA_MODEL || 'qwen3:4b') || '' }}
+        run: |
+          mkdir -p data
+          python agente_ia/agent.py --real --home ./data --escuela "$N" | tee resumen.json
+          { echo "## Escuela"; echo; cat data/conocimiento/ESCUELA.md; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Empaquetar estado
+        if: always()
+        run: |
+          rm -rf data/.git data/repos_tmp data/sandbox data/salidas/video
+          tar -czf estado.tgz -C data .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estado
+          path: estado.tgz
+          retention-days: 2
+
+  guardar:
+    needs: practicar
+    if: always() && needs.practicar.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: estado
+          path: ${{ runner.temp }}/in
+      - name: Publicar en la rama estado
+        run: |
+          mkdir -p "$RUNNER_TEMP/estado" && tar -xzf "$RUNNER_TEMP/in/estado.tgz" -C "$RUNNER_TEMP/estado"
+          git config user.name "agente-bot"
+          git config user.email "agente-bot@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin estado >/dev/null 2>&1; then
+            git fetch origin estado && git checkout -B estado origin/estado
+          else
+            git checkout --orphan estado
+          fi
+          git rm -rfq . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$RUNNER_TEMP/estado/." .
+          git add -A
+          git diff --cached --quiet || git commit -qm "Estado de la escuela $(date -u +%F\ %H:%M)"
+          git push origin estado
