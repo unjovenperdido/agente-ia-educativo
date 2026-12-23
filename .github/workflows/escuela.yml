@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: estado-agente      # comparte cola con el resto para no pisar la rama estado
+  group: agente      # misma cola que el agente principal: no pisan la rama estado
   cancel-in-progress: false
 jobs:
   practicar:
