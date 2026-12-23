@@ -85,3 +85,17 @@ sin navegador interactivo; sin entrada de imágenes; el `ejecutar_python` NO blo
 aprendido (ejemplos resueltos + lecciones de errores). Un nivel se desbloquea con ≥ 80 % de aciertos en el anterior.
 Progreso en `conocimiento/ESCUELA.md`. El código que escribe el modelo corre en la sandbox con límites de tiempo.
 Ojo: el modelo no puede "ver" las pruebas, pero un modelo pequeño aprenderá poco; con uno mejor (API gratuita) se nota más.
+
+## App descargable (Linux)
+Descarga de **Releases**: `agente-ia_<versión>_all.deb` (o `agente-ia.pyz`, un solo archivo) y `SHA256SUMS`.
+```
+sha256sum -c SHA256SUMS --ignore-missing      # comprueba que la descarga no está alterada
+sudo apt install ./agente-ia_0.1.0_all.deb     # Linux Mint / Ubuntu / Debian (Python ≥ 3.11)
+sudo apt install bubblewrap                    # recomendado: aísla el código que ejecuta el modelo (sin red)
+agente-ia                                      # o búscalo como "Agente IA" en el menú
+```
+Abre un panel en tu navegador **solo accesible desde tu equipo** (127.0.0.1, con token aleatorio por arranque).
+Sin telemetría. Tus datos y ajustes quedan en `~/.local/share/agente-ia` y `~/.config/agente-ia/ajustes.json` (0600).
+Seguridad honesta: sin `bubblewrap` la ejecución de código está desactivada; con él se ejecuta sin red y con límites,
+pero no es un aislamiento perfecto. El .deb no está firmado: verifica la suma SHA256 contra la página del release.
+Para generarlo tú mismo: `python3 packaging/build.py 0.1.0`.

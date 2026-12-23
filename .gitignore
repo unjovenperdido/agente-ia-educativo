@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 agente_ia_data/
 .env
+dist/

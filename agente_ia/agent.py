@@ -339,10 +339,15 @@ def main() -> None:
     ap.add_argument("--bench", action="store_true", help="Informe: ¿mejora el agente con la experiencia? y sale")
     ap.add_argument("--doctor", action="store_true", help="Diagnóstico del entorno y sale")
     ap.add_argument("--sleep", type=float, default=None)
+    ap.add_argument("--app", action="store_true", help="Abre el panel local (solo 127.0.0.1) y sale al cerrarlo")
     ap.add_argument("--escuela", type=int, metavar="N", help="Practica N ejercicios de programación y sale")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
 
+    if a.app:
+        import app
+        app.servir()
+        return
     cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps)
     if a.home: cfg.base_dir = a.home.expanduser()
     if a.sleep is not None: cfg.cycle_sleep_s = a.sleep

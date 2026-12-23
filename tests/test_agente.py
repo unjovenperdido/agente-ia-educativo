@@ -1,4 +1,5 @@
 """Pruebas del propio agente: persistencia, sandbox, reintentos y ciclo completo en simulación."""
+import json
 import logging
 import os
 import sys
@@ -860,6 +861,95 @@ class TestEscuela(unittest.TestCase):
             cfg = make_cfg(tmp)
             cfg.ollama_model = cfg.llm_base_url = None
             self.assertIn("error", escuela.sesion(cfg, DB(cfg.db_path)))
+
+
+class TestAppLocal(unittest.TestCase):
+    def setUp(self):
+        import http.client
+        import threading
+        import app
+        self.http = http.client
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = {k: os.environ.get(k) for k in ("XDG_DATA_HOME", "XDG_CONFIG_HOME")}
+        os.environ["XDG_DATA_HOME"] = self.tmp.name + "/d"
+        os.environ["XDG_CONFIG_HOME"] = self.tmp.name + "/c"
+        with mock.patch("app.bwrap_funciona", return_value=False):
+            self.srv, self.st, self.url = app.crear_servidor(0)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def req(self, metodo, ruta, cuerpo=None, token=True, host=None, extra=None):
+        c = self.http.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        h = {"Host": host or f"127.0.0.1:{self.port}", "Content-Type": "application/json"}
+        if token:
+            h["X-Token"] = self.st.token
+        h.update(extra or {})
+        c.request(metodo, ruta, body=cuerpo, headers=h)
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        return r.status, data
+
+    def test_solo_escucha_en_loopback(self):
+        self.assertEqual(self.srv.server_address[0], "127.0.0.1")
+
+    def test_pagina_exige_token(self):
+        self.assertEqual(self.req("GET", "/", token=False)[0], 403)
+        self.assertEqual(self.req("GET", "/?t=malo", token=False)[0], 403)
+        code, body = self.req("GET", f"/?t={self.st.token}", token=False)
+        self.assertEqual(code, 200)
+        self.assertIn(b"Agente IA", body)
+
+    def test_api_sin_token_o_con_host_falso_se_rechaza(self):
+        self.assertEqual(self.req("GET", "/api/estado", token=False)[0], 404)  # sin token: no revela nada
+        self.assertEqual(self.req("GET", "/api/estado", host="evil.example.com")[0], 403)        # DNS rebinding
+        self.assertEqual(self.req("POST", "/api/tarea", b'{"texto":"x"}', token=False)[0], 403)
+        self.assertEqual(self.req("GET", "/api/estado")[0], 200)
+
+    def test_limites_y_validacion(self):
+        self.assertEqual(self.req("POST", "/api/tarea", b"x" * 30000)[0], 413)
+        self.assertEqual(self.req("POST", "/api/tarea", b"no json")[0], 400)
+        self.assertEqual(self.req("POST", "/api/tarea", b'{"texto":"  "}')[0], 400)
+        self.assertEqual(self.req("POST", "/api/ajustes", b'{"llm_base_url":"http://evil.example.com/v1"}')[0], 400)
+
+    def test_clave_se_guarda_privada_y_nunca_se_devuelve(self):
+        import app
+        code, _ = self.req("POST", "/api/ajustes", json.dumps({"llm_base_url": "https://api.x.ai/v1", "llm_model": "m",
+                                                               "llm_api_key": "SECRETA-123"}).encode())
+        self.assertEqual(code, 200)
+        self.assertEqual(oct(app.config_path().stat().st_mode & 0o777), "0o600")
+        _, body = self.req("GET", "/api/estado")
+        self.assertNotIn(b"SECRETA-123", body)
+        self.assertTrue(json.loads(body)["ajustes"]["tiene_clave"])
+        self.req("POST", "/api/ajustes", b'{"borrar_clave": true}')
+        self.assertNotIn("llm_api_key", app.cargar_ajustes())
+
+    def test_sin_aislamiento_no_ejecuta_codigo(self):
+        import asistente
+        cfg = self.st.cfg()
+        self.assertTrue(cfg.sin_ejecucion)
+        self.assertIn("desactivada", asistente.t_ejecutar_python(cfg, DB(cfg.db_path), codigo="print(1)"))
+        self.assertIn("error", __import__("app").hacer_escuela(self.st, 1))
+
+    def test_empaquetado_genera_pyz_que_arranca(self):
+        import subprocess
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
+        import build
+        pyz = build.construir_pyz(Path(self.tmp.name) / "x.pyz")
+        r = subprocess.run([sys.executable, str(pyz), "--doctor"], capture_output=True, text=True, timeout=60,
+                           env={**os.environ, "HOME": self.tmp.name})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("SQLite", r.stdout)
 
 
 class TestDoctor(unittest.TestCase):

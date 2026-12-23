@@ -127,6 +127,8 @@ def t_escribir_archivo(cfg, db, ruta: str = "", contenido: str = "", **_) -> str
 
 
 def t_ejecutar_python(cfg, db, codigo: str = "", **_) -> str:
+    if getattr(cfg, "sin_ejecucion", False):
+        return "ERROR: la ejecución de código está desactivada (falta aislamiento; ver Ajustes)."
     base = workspace(cfg)
     script = base / "_tarea.py"
     script.write_text(str(codigo))
