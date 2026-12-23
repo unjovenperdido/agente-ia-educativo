@@ -698,3 +698,51 @@ invalid key-value pair, expected key
 2026-12-22 17:37:59,439 INFO Cola: +11 repos nuevos para 'python whisper' (pág. 2)
 2026-12-22 17:38:32,097 WARNING Instalación por lotes fallida; una a una: 14 de 22
 2026-12-22 17:42:57,180 INFO Agente detenido limpiamente en el ciclo 340
+2026-12-23 16:41:28,266 INFO Reencolados tras reinicio: 0
+2026-12-23 16:41:28,266 INFO === Ciclo 341 (modo real) ===
+2026-12-23 16:41:41,388 WARNING Instalación por lotes fallida; una a una: 7 de 8
+2026-12-23 16:43:50,495 INFO === Ciclo 342 (modo real) ===
+2026-12-23 16:44:04,457 INFO Dependencias instaladas: 7
+2026-12-23 16:45:48,298 INFO === Ciclo 343 (modo real) ===
+2026-12-23 16:49:10,004 WARNING Instalación por lotes fallida; una a una: 42 de 44
+2026-12-23 16:53:41,620 INFO === Ciclo 344 (modo real) ===
+2026-12-23 16:55:34,784 WARNING Instalación por lotes fallida; una a una: 51 de 52
+2026-12-23 16:57:51,342 INFO === Ciclo 345 (modo real) ===
+2026-12-23 16:58:32,625 INFO Dependencias instaladas: 26
+2026-12-23 17:00:16,707 INFO === Ciclo 346 (modo real) ===
+2026-12-23 17:01:22,986 WARNING Instalación por lotes fallida; una a una: 33 de 35
+2026-12-23 17:03:37,279 INFO === Ciclo 347 (modo real) ===
+2026-12-23 17:05:30,301 WARNING Instalación por lotes fallida; una a una: 22 de 25
+2026-12-23 17:07:23,876 INFO === Ciclo 348 (modo real) ===
+2026-12-23 17:08:16,555 WARNING Instalación por lotes fallida; una a una: 17 de 19
+2026-12-23 17:10:19,155 INFO === Ciclo 349 (modo real) ===
+2026-12-23 17:11:44,586 WARNING Instalación por lotes fallida; una a una: 5 de 7
+2026-12-23 17:13:48,067 INFO === Ciclo 350 (modo real) ===
+2026-12-23 17:13:48,283 INFO Cola: +0 repos nuevos para 'python mypy' (pág. 3)
+2026-12-23 17:14:17,301 WARNING Instalación por lotes fallida; una a una: 16 de 19
+2026-12-23 17:18:27,753 INFO === Ciclo 351 (modo real) ===
+2026-12-23 17:18:28,106 INFO Cola: +2 repos nuevos para 'python whisper' (pág. 3)
+2026-12-23 17:18:49,007 INFO Dependencias instaladas: 20
+2026-12-23 17:21:14,766 INFO === Ciclo 352 (modo real) ===
+2026-12-23 17:21:14,998 INFO Cola: +0 repos nuevos para 'python cli tool' (pág. 7)
+2026-12-23 17:23:37,367 WARNING Instalación por lotes fallida; una a una: 50 de 52
+2026-12-23 17:25:36,594 INFO === Ciclo 353 (modo real) ===
+2026-12-23 17:25:37,050 INFO Cola: +2 repos nuevos para 'python selenium' (pág. 4)
+2026-12-23 17:26:13,793 WARNING Instalación por lotes fallida; una a una: 18 de 20
+2026-12-23 17:28:18,108 INFO === Ciclo 354 (modo real) ===
+2026-12-23 17:28:18,306 INFO Cola: +0 repos nuevos para 'python pytest' (pág. 5)
+2026-12-23 17:28:27,156 INFO Dependencias instaladas: 6
+2026-12-23 17:30:07,157 INFO === Ciclo 355 (modo real) ===
+2026-12-23 17:30:07,414 INFO Cola: +0 repos nuevos para 'python utils' (pág. 3)
+2026-12-23 17:30:30,315 INFO Dependencias instaladas: 10
+2026-12-23 17:33:37,076 INFO === Ciclo 356 (modo real) ===
+2026-12-23 17:33:37,297 INFO Cola: +0 repos nuevos para 'web scraping python' (pág. 3)
+2026-12-23 17:33:42,326 INFO === Ciclo 357 (modo real) ===
+2026-12-23 17:33:43,185 INFO Cola: +7 repos nuevos para 'python typer' (pág. 2)
+2026-12-23 17:35:14,846 INFO === Ciclo 358 (modo real) ===
+2026-12-23 17:35:37,414 INFO Dependencias instaladas: 19
+2026-12-23 17:37:25,805 INFO === Ciclo 359 (modo real) ===
+2026-12-23 17:37:40,754 INFO Dependencias instaladas: 15
+2026-12-23 17:39:58,281 INFO === Ciclo 360 (modo real) ===
+2026-12-23 17:40:13,703 INFO Dependencias instaladas: 11
+2026-12-23 17:44:11,276 INFO Agente detenido limpiamente en el ciclo 360
