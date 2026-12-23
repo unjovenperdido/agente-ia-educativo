@@ -99,3 +99,13 @@ Sin telemetría. Tus datos y ajustes quedan en `~/.local/share/agente-ia` y `~/.
 Seguridad honesta: sin `bubblewrap` la ejecución de código está desactivada; con él se ejecuta sin red y con límites,
 pero no es un aislamiento perfecto. El .deb no está firmado: verifica la suma SHA256 contra la página del release.
 Para generarlo tú mismo: `python3 packaging/build.py 0.1.0`.
+
+## App Android
+APK en **Releases** (`android-v0.1.0`): `agente-ia-<versión>.apk`, `SHA256SUMS` y `certificado.txt`. Instalación: abre el APK en el
+teléfono y permite "instalar de esta fuente" cuando Android lo pida (es una app fuera de Play Store). En Ajustes pon la URL
+HTTPS de tu API compatible con OpenAI (p. ej. Grok/Groq/OpenRouter), el modelo y la clave.
+Es un cliente ligero: chat + búsqueda web + leer páginas + imagen adjunta (si el modelo admite visión). No ejecuta el agente
+Python ni la escuela (eso corre en el PC o en GitHub Actions). Seguridad: solo permiso INTERNET, solo HTTPS, sin copias de
+seguridad, clave cifrada con Android Keystore, sin telemetría ni dependencias externas, herramientas bloquean redes internas.
+Firma: sin tus propios secretos (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`) cada versión se firma con
+una clave temporal y para actualizar hay que desinstalar la anterior.
