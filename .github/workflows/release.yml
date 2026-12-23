@@ -1,4 +1,5 @@
-# Publica la app descargable (.deb y .pyz con sumas SHA256). Se dispara al subir una etiqueta v* o a mano.
+# Publica la app descargable (.deb y .pyz con sumas SHA256) como Release.
+# A mano: Actions → "Publicar app" → Run workflow (crea la etiqueta v<versión> por sí solo). También al subir una etiqueta v*.
 name: Publicar app
 on:
   push:
@@ -32,7 +33,6 @@ jobs:
           path: dist/
   publicar:
     needs: construir
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -44,5 +44,5 @@ jobs:
       - name: Crear release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Agente IA $TAG" --notes "Instala con: sudo apt install ./agente-ia_*_all.deb  ·  Comprueba la descarga con: sha256sum -c SHA256SUMS"
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', github.event.inputs.version) }}
+        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Agente IA $TAG" --notes "Instala con: sudo apt install ./agente-ia_*_all.deb  ·  Comprueba la descarga con: sha256sum -c SHA256SUMS"

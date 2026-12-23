@@ -88,11 +88,11 @@ def outcome_of(res) -> str:
     """ok | fail | timeout | sin_pruebas. 'Sin pruebas' (pytest exit 5, unittest NO TESTS RAN) no es un fallo del repo."""
     if res.timed_out:
         return "timeout"
-    if res.returncode == 0:
-        return "ok"
-    if res.returncode == 5 or "NO TESTS RAN" in res.stderr + res.stdout or "no tests ran" in res.stderr + res.stdout:
+    texto = res.stderr + res.stdout
+    # Python 3.11 y anteriores devuelven 0 con "Ran 0 tests"; 3.12+ devuelve 5 y "NO TESTS RAN"
+    if re.search(r"^Ran 0 tests", texto, re.M) or res.returncode == 5 or "NO TESTS RAN" in texto or "no tests ran" in texto:
         return "sin_pruebas"
-    return "fail"
+    return "ok" if res.returncode == 0 else "fail"
 
 
 def classify(res) -> tuple[str, str]:
