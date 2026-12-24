@@ -86,6 +86,16 @@ aprendido (ejemplos resueltos + lecciones de errores). Un nivel se desbloquea co
 Progreso en `conocimiento/ESCUELA.md`. El código que escribe el modelo corre en la sandbox con límites de tiempo.
 Ojo: el modelo no puede "ver" las pruebas, pero un modelo pequeño aprenderá poco; con uno mejor (API gratuita) se nota más.
 
+## Versión web (para probar rápido)
+
+`web/index.html` es una página única (sin servidor, sin dependencias, sin scripts de terceros). **Pruébala ya**: descarga `web/index.html` del repositorio y ábrela con doble clic en tu navegador, o publícala con GitHub Pages (Settings → Pages → Source: *GitHub Actions*; el workflow *Web* la despliega solo en cada cambio).
+
+1. Abre ⚙️ Ajustes, elige un proveedor (Groq u OpenRouter tienen nivel gratuito; también sirve xAI Grok si permite CORS) y pega tu clave. La clave se queda **solo en tu navegador** y solo se envía al proveedor elegido.
+2. Escribe una tarea. Herramientas en el navegador: pensar, calculadora segura (sin `eval`), Wikipedia, búsqueda en tus documentos (📚), memoria de hechos (🧠, visible y borrable) e imágenes (📷, si el modelo es multimodal).
+3. Trae las ideas de OpenJarvis: guarda anti-bucles, escáner de inyección, presupuesto por complejidad.
+
+Límites: el navegador no puede leer páginas web arbitrarias ni buscar en DuckDuckGo (CORS), ni ejecutar código; para eso usa la app de Linux. Si ves «No se pudo conectar», el proveedor no permite llamadas desde el navegador o la URL/clave es incorrecta. Tras editar `web/nucleo.js` o `web/plantilla.html`, ejecuta `python3 web/construir.py`.
+
 ## App descargable (Linux)
 **Pestañas del panel:** Chat (conversaciones guardadas, ver cómo razonó, exportar a Markdown, adjuntar imagen/audio/video con 📎) ·
 Documentos (tu base de conocimiento: texto, markdown, código, csv, json y PDF; el asistente la consulta) · Memoria (hechos que

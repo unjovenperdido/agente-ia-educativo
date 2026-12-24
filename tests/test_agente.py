@@ -1220,6 +1220,31 @@ class TestDocumentosYConversaciones(unittest.TestCase):
             self.assertIn("buscar_documentos", asistente.sistema(db, "x"))
 
 
+class TestWeb(unittest.TestCase):
+    WEB = Path(__file__).resolve().parent.parent / "web"
+
+    def test_index_sincronizado_y_seguro(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("construir", self.WEB / "construir.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(html, m.generar(), "web/index.html desactualizado: ejecuta python3 web/construir.py")
+        self.assertIn("Content-Security-Policy", html)
+        self.assertNotRegex(html, r"<script[^>]+src=")      # sin scripts de terceros
+        self.assertNotIn("eval(", html.replace("N.calcular", ""))
+        self.assertNotIn("innerHTML", html)                   # solo textContent
+
+    def test_logica_pura_con_node(self):
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node no disponible")
+        r = subprocess.run([node, str(self.WEB / "prueba_nucleo.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())
