@@ -33,7 +33,7 @@ from db import DB
 
 MAX_BODY = 20_000
 MAX_SUBIDA = {"/api/doc": 8_000_000, "/api/subir": 28_000_000}      # JSON con el archivo en base64
-CAMPOS = ("llm_base_url", "llm_model", "ollama_model", "stt_model", "whisper_model")
+CAMPOS = ("llm_base_url", "llm_model", "llm_model_capaz", "ollama_model", "stt_model", "whisper_model")
 SECRETOS = ("llm_api_key", "github_token")
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".mp4", ".mkv", ".webm", ".mov"}
 MAX_MEDIA = 20_000_000
@@ -134,7 +134,7 @@ def resumen(st: Estado) -> dict:
           "recientes": [f"{r['repo']}: {r['text']}" for r in d.conn.execute("SELECT repo, text FROM lessons ORDER BY id DESC LIMIT 8")]}
     return {"job": st.job, "pasos": st.pasos, "aprendizaje": ap, "aislado": st.aislado, "sin_ejecucion": cfg.sin_ejecucion,
             "modelo": bool(cfg.llm_base_url or cfg.ollama_model),
-            "ajustes": {"llm_base_url": a.get("llm_base_url", ""), "llm_model": a.get("llm_model", ""),
+            "ajustes": {"llm_base_url": a.get("llm_base_url", ""), "llm_model": a.get("llm_model", ""), "llm_model_capaz": a.get("llm_model_capaz", ""),
                         "ollama_model": a.get("ollama_model", ""), "tiene_clave": bool(a.get("llm_api_key")),
                         "stt_model": a.get("stt_model", ""), "whisper_model": a.get("whisper_model", ""),
                         "tiene_github": bool(a.get("github_token")),
@@ -395,7 +395,7 @@ details{font-size:.85rem;color:var(--mut);margin-top:6px}pre{white-space:pre-wra
 <div id="apr" style="margin:8px 0"></div><div class="fila"><input id="nci" type="number" min="1" max="10" value="2" style="width:90px"><button class="p" onclick="ciclos()">Ejecutar ciclos</button></div></div>
 <div class="card"><b>Lecciones recientes</b><pre id="lec" class="mut"></pre></div><div class="card"><pre id="resapr" class="mut"></pre></div></section>
 <section id="t-aj" hidden><div class="card"><div class="mut">Modelo: Ollama local o una API compatible con OpenAI (nivel gratuito). Las claves se guardan solo en tu equipo, con permisos privados.</div>
-<label>URL de la API <input id="url" placeholder="https://api.x.ai/v1"></label><label>Modelo <input id="mod"></label>
+<label>URL de la API <input id="url" placeholder="https://api.x.ai/v1"></label><label>Modelo <input id="mod"></label><label>Modelo capaz (opcional; solo se usa si el barato falla) <input id="cap"></label>
 <label>Modelo de Ollama (alternativa local) <input id="oll" placeholder="qwen3:4b"></label>
 <label>Clave de API <input id="key" type="password" autocomplete="off"></label>
 <label>Audio — modelo Whisper de la API (opcional) <input id="stt" placeholder="p. ej. el de tu proveedor"></label>
@@ -439,13 +439,13 @@ l.forEach((h,i)=>{const f=el('div','item');f.appendChild(el('span','',h));const 
 async function borrarMem(i){if(i===null&&!confirm('¿Borrar toda la memoria?'))return;await api('/api/memoria/borrar',i===null?{todo:true}:{i});mem()}
 async function escuela(){const r=await api('/api/escuela',{n:+$('nej').value});if(!r.ok)alert('Ya hay un trabajo en curso');ref()}
 async function ciclos(){const r=await api('/api/ciclos',{n:+$('nci').value});if(!r.ok)alert('Ya hay un trabajo en curso');ref()}
-async function guardar(borrar){const b={llm_base_url:$('url').value,llm_model:$('mod').value,ollama_model:$('oll').value,stt_model:$('stt').value,whisper_model:$('wsp').value,permitir_sin_aislamiento:$('sin').checked};
+async function guardar(borrar){const b={llm_base_url:$('url').value,llm_model:$('mod').value,llm_model_capaz:$('cap').value,ollama_model:$('oll').value,stt_model:$('stt').value,whisper_model:$('wsp').value,permitir_sin_aislamiento:$('sin').checked};
 if($('key').value)b.llm_api_key=$('key').value;if($('gh').value)b.github_token=$('gh').value;if(borrar==='clave')b.borrar_clave=true;if(borrar==='github')b.borrar_github=true;
 const r=await api('/api/ajustes',b);$('key').value='';$('gh').value='';if(r.error)alert(r.error);ref(true)}
 async function ref(llenar){const s=await api('/api/estado');if(s.error)return;
 $('esc').textContent='Nivel '+s.escuela.nivel+' · resueltos '+s.escuela.resueltos+'/'+s.escuela.total;
 const a=s.aprendizaje;$('apr').textContent='Ciclo '+a.ciclo+' · repos: '+(Object.entries(a.repos).map(([k,v])=>k+' '+v).join(', ')||'ninguno')+' · lecciones: '+a.lecciones;$('lec').textContent=a.recientes.join('\n')||'—';
-if(llenar||!$('url').dataset.l){$('url').dataset.l=1;$('url').value=s.ajustes.llm_base_url;$('mod').value=s.ajustes.llm_model;$('oll').value=s.ajustes.ollama_model;$('stt').value=s.ajustes.stt_model;$('wsp').value=s.ajustes.whisper_model;$('sin').checked=s.ajustes.permitir_sin_aislamiento;$('key').placeholder=s.ajustes.tiene_clave?'(guardada; vacío = no cambiar)':'(sin clave)';$('gh').placeholder=s.ajustes.tiene_github?'(guardado)':'(opcional)'}
+if(llenar||!$('url').dataset.l){$('url').dataset.l=1;$('url').value=s.ajustes.llm_base_url;$('mod').value=s.ajustes.llm_model;$('cap').value=s.ajustes.llm_model_capaz;$('oll').value=s.ajustes.ollama_model;$('stt').value=s.ajustes.stt_model;$('wsp').value=s.ajustes.whisper_model;$('sin').checked=s.ajustes.permitir_sin_aislamiento;$('key').placeholder=s.ajustes.tiene_clave?'(guardada; vacío = no cambiar)':'(sin clave)';$('gh').placeholder=s.ajustes.tiene_github?'(guardado)':'(opcional)'}
 $('datos').textContent='Datos en: '+s.datos;const av=[];if(!s.modelo)av.push('Falta configurar un modelo (pestaña Ajustes).');
 if(s.sin_ejecucion)av.push('Ejecución de código desactivada: instala bubblewrap (sudo apt install bubblewrap).');$('aviso').hidden=!av.length;$('aviso').textContent=av.join(' ');
 const j=s.job;ocupado=j.estado==='ejecutando';$('bt').disabled=ocupado;$('pensando').textContent=ocupado&&j.nombre==='chat'?'Pensando… '+(s.pasos.slice(-1)[0]||''):'';

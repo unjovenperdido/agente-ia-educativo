@@ -76,6 +76,10 @@ class Config:
     stt_model: str | None = field(default_factory=lambda: os.environ.get("STT_MODEL"))        # modelo Whisper de la API (audio)
     whisper_model: str | None = field(default_factory=lambda: os.environ.get("WHISPER_MODEL"))  # archivo .bin de whisper.cpp
     llm_model: str = field(default_factory=lambda: os.environ.get("LLM_MODEL", "local"))
+    # Enrutador de dos niveles (idea de NVIDIA NeMo Switchyard): modelo barato por defecto, modelo capaz solo si hace falta
+    llm_model_capaz: str | None = field(default_factory=lambda: os.environ.get("LLM_MODEL_CAPAZ") or None)
+    ollama_model_capaz: str | None = field(default_factory=lambda: os.environ.get("OLLAMA_MODEL_CAPAZ") or None)
+    revisor: bool = field(default_factory=lambda: os.environ.get("LLM_REVISOR", "") == "1")  # el modelo capaz revisa la respuesta final
 
     @property
     def db_path(self) -> Path: return self.base_dir / "estado.sqlite3"

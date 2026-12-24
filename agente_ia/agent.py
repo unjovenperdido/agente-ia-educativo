@@ -341,6 +341,7 @@ def main() -> None:
     ap.add_argument("--sleep", type=float, default=None)
     ap.add_argument("--app", action="store_true", help="Abre el panel local (solo 127.0.0.1) y sale al cerrarlo")
     ap.add_argument("--escuela", type=int, metavar="N", help="Practica N ejercicios de programación y sale")
+    ap.add_argument("--verificar-modelo", action="store_true", help="Comprueba si el modelo configurado sigue el protocolo JSON del asistente")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
 
@@ -363,6 +364,15 @@ def main() -> None:
     if a.escuela:
         import escuela
         print(json.dumps(escuela.sesion(cfg, DB(cfg.db_path), a.escuela), ensure_ascii=False))
+        return
+    if a.verificar_modelo:
+        import enrutador
+        for nombre, ok, nota in enrutador.verificar_modelo(cfg):
+            print(f"[{'OK' if ok else '--'}] {nombre}: {nota}")
+        if cfg.llm_model_capaz or cfg.ollama_model_capaz:
+            print("-- modelo capaz --")
+            for nombre, ok, nota in enrutador.verificar_modelo(cfg, cfg.llm_model_capaz or cfg.ollama_model_capaz):
+                print(f"[{'OK' if ok else '--'}] {nombre}: {nota}")
         return
     if a.tarea:
         import asistente

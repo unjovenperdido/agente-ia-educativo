@@ -39,6 +39,8 @@ jobs:
           TAREA: ${{ github.event.inputs.tarea }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_MODEL_CAPAZ: ${{ vars.LLM_MODEL_CAPAZ }}
+          LLM_REVISOR: ${{ vars.LLM_REVISOR }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' && (vars.OLLAMA_MODEL || 'qwen3:4b') || '' }}
         run: |

@@ -1245,6 +1245,90 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+class TestEnrutador(unittest.TestCase):
+    """Enrutador de dos niveles y revisor (ideas de NVIDIA NeMo Switchyard, Apache-2.0)."""
+
+    def cfg(self, capaz="grande"):
+        c = Config()
+        c.llm_base_url, c.llm_model, c.llm_model_capaz, c.ollama_model, c.ollama_model_capaz = "http://x/v1", "chico", capaz, None, None
+        return c
+
+    def test_sin_modelo_capaz_no_hace_nada(self):
+        from enrutador import Enrutador
+        r = Enrutador(self.cfg(None))
+        r.registrar("ejecutar_python", "ERROR boom"); r.registrar("ejecutar_python", "ERROR boom")
+        self.assertEqual(r.elegir()[0], None)
+
+    def test_sube_al_capaz_con_fallos_seguidos_y_mantiene_el_nivel(self):
+        from enrutador import Enrutador
+        r = Enrutador(self.cfg())
+        self.assertIsNone(r.elegir()[0])
+        r.registrar("buscar_web", "ERROR timeout"); r.registrar("buscar_web", "ERROR timeout")
+        self.assertEqual(r.elegir()[0], "grande")                    # fallos repetidos: anulación dura
+        r.registrar("buscar_web", "resultados bien")
+        self.assertEqual(r.elegir()[0], "grande")                    # hold
+        self.assertEqual(r.elegir()[0], "grande")
+
+    def test_produccion_limpia_vuelve_al_eficiente(self):
+        from enrutador import Enrutador
+        r = Enrutador(self.cfg(), hold=0)
+        r.registrar("x", "ERROR a"); r.registrar("x", "ERROR a")
+        self.assertEqual(r.elegir()[0], "grande")
+        for _ in range(5):
+            r.registrar("escribir_archivo", "escrito ok")
+        self.assertIsNone(r.elegir()[0])
+
+    def test_formato_roto_dos_veces_escala_y_tarea_compleja_empieza_capaz(self):
+        from enrutador import Enrutador
+        r = Enrutador(self.cfg()); r.registrar("", formato=True); r.registrar("", formato=True)
+        self.assertEqual(r.elegir()[0], "grande")
+        self.assertEqual(Enrutador(self.cfg(), "compleja").elegir()[0], "grande")
+
+    def test_revisor_falla_en_abierto_y_lee_el_veredicto(self):
+        import enrutador
+        c = self.cfg()
+        with mock.patch.object(enrutador, "chat", return_value=None):
+            self.assertEqual(enrutador.revisar(c, "t", [], "r", "grande"), (True, ""))
+        with mock.patch.object(enrutador, "chat", return_value="APRUEBO"):
+            self.assertTrue(enrutador.revisar(c, "t", [], "r", "grande")[0])
+        with mock.patch.object(enrutador, "chat", return_value="REHACER\nFalta citar la fuente."):
+            ok, plan = enrutador.revisar(c, "t", [], "r", "grande")
+            self.assertFalse(ok); self.assertIn("fuente", plan)
+        with mock.patch.object(enrutador, "chat", return_value="REHACER"):    # sin plan concreto: no bloquea
+            self.assertTrue(enrutador.revisar(c, "t", [], "r", "grande")[0])
+
+    def test_resolver_escala_de_modelo_y_revisor_pide_rehacer(self):
+        import asistente
+        usados = []
+        guion = {"chico": iter(['{"herramienta":"herramienta_inexistente","args":{}}', '{"herramienta":"otra_inexistente","args":{}}']),
+                 "grande": iter(['{"respuesta":"borrador"}', '{"respuesta":"final corregido"}'])}
+
+        def falso(cfg, msgs, max_tokens=700, modelo=None):
+            m = modelo or cfg.llm_model
+            usados.append(m)
+            return next(guion[m], '{"respuesta":"fin"}')
+        c = self.cfg(); c.revisor = True
+        with tempfile.TemporaryDirectory() as d:
+            c.base_dir = Path(d); c.ensure_dirs()
+            with mock.patch.object(asistente, "chat", falso), \
+                 mock.patch("enrutador.chat", lambda cfg, msgs, max_tokens=700, modelo=None: "REHACER\nAñade el dato que falta."):
+                r = asistente.resolver(c, DB(c.db_path), "Explica por qué conviene A y compara con B, luego resume.")
+        self.assertEqual(usados[:2], ["chico", "chico"])
+        self.assertIn("grande", usados)
+        self.assertEqual(r["respuesta"], "final corregido")
+        self.assertEqual(r["modelos"]["revisor"], 1)
+        self.assertTrue(any("revisor pidió rehacer" in x for x in r["detalle"]))
+
+    def test_verificar_modelo(self):
+        import enrutador
+        buenas = iter(['{"respuesta":"listo"}', '{"herramienta":"calculadora","args":{"expresion":"17*3"}}'])
+        with mock.patch.object(enrutador, "chat", lambda *a, **k: next(buenas)):
+            self.assertTrue(all(ok for _, ok, _ in enrutador.verificar_modelo(self.cfg())))
+        malas = iter(["Claro, aquí va: listo", '{"herramienta":"calculadora","args":{},"respuesta":"x"}'])
+        with mock.patch.object(enrutador, "chat", lambda *a, **k: next(malas)):
+            self.assertFalse(any(ok for _, ok, _ in enrutador.verificar_modelo(self.cfg())))
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())

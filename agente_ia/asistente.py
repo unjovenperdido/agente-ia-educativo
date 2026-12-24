@@ -22,6 +22,7 @@ from pathlib import Path
 
 from config import Config
 from db import DB
+from enrutador import Enrutador, revisar
 from llm import available, chat
 from memory import recall
 from razonamiento import (GuardaBucles, comprimir, complejidad, envolver_no_confiable, escanear, extraer_hechos,
@@ -282,29 +283,53 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
         if on_paso:
             on_paso(t)
     guarda = GuardaBucles()
-    for paso in range(1, limite + 1):
-        texto = chat(cfg, comprimir(msgs), max_tokens=tokens)
+    ruta = Enrutador(cfg, nivel)           # modelo barato por defecto; el capaz solo si hay problemas (Switchyard)
+    revisado = False
+    modelo_previo: str | None = None
+    paso = 0
+    while paso < limite:
+        paso += 1
+        modelo, motivo = ruta.elegir()
+        if ruta.activo and modelo != modelo_previo:
+            anotar(f"modelo {'capaz' if modelo else 'eficiente'}: {motivo}")
+            modelo_previo = modelo
+        texto = (chat(cfg, comprimir(msgs), max_tokens=tokens, modelo=modelo) if modelo
+                 else chat(cfg, comprimir(msgs), max_tokens=tokens))
         if texto is None:
-            return {"respuesta": "El modelo no respondió.", "pasos": paso - 1, "herramientas": usadas, "terminado": False}
+            return {"respuesta": "El modelo no respondió.", "pasos": paso - 1, "herramientas": usadas, "terminado": False,
+                    "modelos": ruta.llamadas}
         accion = parse_accion(texto)
         msgs.append({"role": "assistant", "content": texto})
         if accion is None or ("respuesta" in accion and "herramienta" in accion):   # estricto: o acción o respuesta
+            ruta.registrar("", formato=True)
             msgs.append({"role": "user", "content": 'Formato inválido. Responde solo con UN objeto JSON: {"herramienta":...,"args":{...}} o {"respuesta":...}'})
             continue
         if "respuesta" in accion:
             respuesta = str(accion["respuesta"])
+            if cfg.revisor and ruta.activo and not revisado and nivel in ("moderada", "compleja"):
+                revisado = True                                  # una sola revisión por tarea (presupuesto)
+                ruta.llamadas["revisor"] += 1
+                aprobado, plan = revisar(cfg, tarea, pasos_txt, respuesta, ruta.capaz)
+                if not aprobado:
+                    anotar("el revisor pidió rehacer: " + plan[:140])
+                    msgs.append({"role": "user", "content": "REVISOR (modelo más capaz) pide rehacer. Plan:\n" + plan +
+                                 "\nCorrige y vuelve a responder con el formato JSON."})
+                    limite += 2
+                    continue
             db.log_trace(0, "asistente", "respuesta", {"tarea": tarea[:200], "pasos": paso, "herramientas": usadas, "nivel": nivel})
             nuevos = guardar_hechos(db, extraer_hechos(cfg, tarea, respuesta))
             return {"respuesta": respuesta, "pasos": paso, "herramientas": usadas, "terminado": True, "hechos_nuevos": nuevos,
-                    "detalle": pasos_txt}
+                    "detalle": pasos_txt, "modelos": ruta.llamadas}
         nombre, args = accion.get("herramienta"), accion.get("args") or {}
         if nombre not in HERRAMIENTAS or not isinstance(args, dict):
             obs = f"Herramienta desconocida. Disponibles: {', '.join(HERRAMIENTAS)}"
+            ruta.registrar(str(nombre), obs)
         else:
             v = guarda.comprobar(nombre, json.dumps(args, sort_keys=True, ensure_ascii=False))
             if v.bloqueado:
                 anotar(f"guarda de bucles bloqueó {nombre}")
                 obs = f"Guarda de bucles: {v.motivo}. Cambia de enfoque o da tu mejor respuesta final con lo que ya tienes."
+                ruta.registrar(nombre, obs, aviso=True)
             else:
                 usadas.append(nombre)
                 anotar(f"{nombre}: " + (json.dumps(args, ensure_ascii=False)[:160] if args else ""))
@@ -314,6 +339,7 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
                     obs = f"ERROR {type(e).__name__}: {e}"
                 if nombre in EXTERNAS and not obs.startswith("ERROR"):
                     obs = envolver_no_confiable(obs, EXTERNAS[nombre])
+                ruta.registrar(nombre, obs, aviso=v.aviso)
                 if v.aviso:
                     obs += f"\n(Aviso: {v.motivo}. Si lo repites se bloqueará.)"
             db.log_trace(0, "asistente", "herramienta", {"nombre": nombre, "ok": not obs.startswith("ERROR"), "bloqueada": v.bloqueado if nombre in HERRAMIENTAS else False})
@@ -321,7 +347,7 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
             log.info("[asistente] paso %d: %s", paso, nombre)
         msgs.append({"role": "user", "content": f"Resultado de {nombre}:\n{str(obs)[:OBS_MAX]}"})
     return {"respuesta": "Llegué al límite de pasos sin terminar.", "pasos": limite, "herramientas": usadas, "terminado": False,
-            "detalle": pasos_txt}
+            "detalle": pasos_txt, "modelos": ruta.llamadas}
 
 
 def guardar(cfg: Config, tarea: str, r: dict) -> Path:

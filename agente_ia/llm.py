@@ -32,22 +32,24 @@ def _a_ollama(m: dict) -> dict:
     return {"role": m["role"], "content": texto, "images": imgs}
 
 
-def chat(cfg: Config, messages: list[dict], max_tokens: int = 700) -> str | None:
-    """Conversación con historial (system/user/assistant). None si no hay modelo o falla."""
+def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str | None = None) -> str | None:
+    """Conversación con historial (system/user/assistant). None si no hay modelo o falla.
+    `modelo` sustituye al modelo por defecto (lo usa el enrutador para el nivel capaz)."""
     if not available(cfg):
         return None
     try:
         if cfg.llm_base_url:
-            body = {"model": cfg.llm_model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
+            body = {"model": modelo or cfg.llm_model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
             req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions",
                                          data=json.dumps(body).encode(), headers=_headers(cfg))
             with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
                 text = json.load(r)["choices"][0]["message"]["content"]
         else:
             msgs = [_a_ollama(m) for m in messages]
-            if cfg.ollama_model.startswith("qwen3") and msgs[-1]["role"] == "user":
+            usado = modelo or cfg.ollama_model
+            if usado.startswith("qwen3") and msgs[-1]["role"] == "user":
                 msgs[-1]["content"] += " /no_think"
-            body = {"model": cfg.ollama_model, "messages": msgs, "stream": False,
+            body = {"model": usado, "messages": msgs, "stream": False,
                     "options": {"temperature": 0.2, "num_predict": max_tokens}}
             req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"})

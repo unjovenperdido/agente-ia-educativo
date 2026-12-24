@@ -138,3 +138,15 @@ Tomado (portado a `agente_ia/razonamiento.py` y a la app Android):
 - `agents/templates/*.toml` (topic-research, web-summarize, todo-from-notes) → "modos" de la app.
 No tomado (no aporta aquí): puente Rust, canales (WhatsApp/Slack), demonio/planificador, minería, entrenamiento RL, evals, MCP/A2A, Docker, escritorio.
 Siguiente: router aprendido por bandit entre modelos (si hay varios), habilidades SKILL.md en la app, resumen con modelo para sesiones largas.
+
+### Análisis de NVIDIA Nemotron / NeMo (diciembre 2026)
+Nemotron son **modelos** abiertos (pesos y datos en Hugging Face; licencia «NVIDIA Nemotron Open Model License», uso comercial permitido) y un repositorio de recetas
+(`NVIDIA-NeMo/Nemotron`, Apache-2.0: entrenamiento, cookbooks de despliegue, datos). Lo útil para este proyecto está en `NVIDIA-NeMo/Switchyard` (Apache-2.0, núcleo en Rust,
+commit 718e0ef): enrutamiento de modelos para agentes. El código es Rust, así que se tomaron **ideas**, reescritas desde cero en Python (`agente_ia/enrutador.py`):
+- *Stage router* → `Enrutador`: modelo barato por defecto; sube al capaz según señales del historial de herramientas (severidad de errores, vueltas en círculo, exploración sin producir
+  vs. producción limpia), combinadas con `tanh`; fallos repetidos fuerzan el nivel capaz; `hold` de unos turnos tras escalar; se exige al menos 2 datos antes de actuar por puntuación.
+- *Advisor gate* → `revisar`: el modelo capaz no atiende turnos, solo da veredicto APRUEBO/REHACER (+ plan concreto) sobre la respuesta final; una sola revisión por tarea; falla en abierto.
+- *Model selection* → `--verificar-modelo`: sondas para saber si un modelo sirve (JSON puro, herramienta con argumentos) antes de usarlo.
+No tomado: gateway/servidor, bindings, traducción entre protocolos, router por prefill, costos/observabilidad (no aplican a un asistente personal gratis), Guardrails (licencia no declarada en la API de GitHub: revisar antes de copiar nada).
+Modelos candidatos (sin probar aquí): Nemotron 3 Nano 4B (pequeño, pensado para local/edge) y Nemotron Nano 9B v2 para el nivel barato; la API gratuita de NVIDIA (build.nvidia.com) y OpenRouter los ofrecen. Aviso: hay reportes de que los Nemotron pequeños fallan con *tool calling* nativo con varias herramientas; este proyecto usa un protocolo JSON propio, así que conviene pasar `--verificar-modelo`.
+Pendiente: llevar el enrutador a la versión web y Android; medir con un modelo real cuánto cupo ahorra.
