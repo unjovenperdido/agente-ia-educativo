@@ -126,3 +126,15 @@ Estándar abierto: [Agent Skills](https://agentskills.io/specification.md). Una 
 - Escuela (`escuela.py`, `curriculo.py`): siguientes pasos: más ejercicios y niveles, ejercicios generados a partir de
   repos estudiados, medir si los ejemplos recordados mejoran la tasa de acierto (comparar con/sin recuerdos), y
   usar lo aprendido en el verificador de arreglos (`fixer.py`).
+
+### Análisis del código de OpenJarvis (commit 6b53aac, Apache-2.0) — qué se tomó y qué no
+Tomado (portado a `agente_ia/razonamiento.py` y a la app Android):
+- `agents/loop_guard.py` → guarda contra bucles (idénticas, presupuesto, ping-pong; avisa antes de bloquear).
+- `security/injection_scanner.py` → escaneo de texto externo (web/archivos/hechos) + datos delimitados `<<<DATOS EXTERNOS>>>`.
+- `learning/routing/complexity.py` → complejidad de la consulta → pasos y tokens máximos.
+- `memory/extractor.py` → hechos duraderos tras cada turno (salida del modelo = dato; filtrado, deduplicado, borrable por el usuario).
+- `tools/think.py` → herramienta `pensar` (bloc de razonamiento sin efectos).
+- `prompt/time_context.py` → hora local en el prompt. `sessions/compression.py` → recorte de observaciones viejas sin llamar al modelo.
+- `agents/templates/*.toml` (topic-research, web-summarize, todo-from-notes) → "modos" de la app.
+No tomado (no aporta aquí): puente Rust, canales (WhatsApp/Slack), demonio/planificador, minería, entrenamiento RL, evals, MCP/A2A, Docker, escritorio.
+Siguiente: router aprendido por bandit entre modelos (si hay varios), habilidades SKILL.md en la app, resumen con modelo para sesiones largas.
