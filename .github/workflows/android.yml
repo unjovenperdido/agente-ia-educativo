@@ -52,6 +52,12 @@ jobs:
           echo "KS_PASS=$P" >> "$GITHUB_ENV"
           echo "KEY_PASS=$P" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=$A" >> "$GITHUB_ENV"
+      - name: Comprobar la lógica de razonamiento (Java puro)
+        run: |
+          mkdir -p "$RUNNER_TEMP/chk"
+          D=android/app/src/main/java/ia/agente/app
+          javac -d "$RUNNER_TEMP/chk" $D/Guarda.java $D/Escaner.java $D/Complejidad.java $D/Hechos.java android/tests/RazonamientoCheck.java
+          java -cp "$RUNNER_TEMP/chk" ia.agente.app.RazonamientoCheck
       - name: Compilar
         env:
           VERSION_NAME: ${{ github.event.inputs.version }}

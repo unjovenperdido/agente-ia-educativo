@@ -44,5 +44,24 @@ class TestAndroidSeguridad(unittest.TestCase):
             self.assertIn(m, j)
 
 
+class TestLogicaPura(unittest.TestCase):
+    @unittest.skipUnless(__import__("shutil").which("javac"), "sin javac")
+    def test_comprobaciones_java(self):
+        import subprocess
+        import tempfile
+        d = RAIZ / "app/src/main/java/ia/agente/app"
+        with tempfile.TemporaryDirectory() as out:
+            c = subprocess.run(["javac", "-d", out, *(str(d / f"{n}.java") for n in ("Guarda", "Escaner", "Complejidad", "Hechos")),
+                                str(RAIZ / "tests/RazonamientoCheck.java")], capture_output=True, text=True)
+            self.assertEqual(c.returncode, 0, c.stderr)
+            r = subprocess.run(["java", "-cp", out, "ia.agente.app.RazonamientoCheck"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_memoria_es_local_y_no_entra_en_backups(self):
+        j = (RAIZ / "app/src/main/java/ia/agente/app/Memoria.java").read_text()
+        self.assertIn("MODE_PRIVATE", j)
+        self.assertIn('<exclude domain="sharedpref" />', (RAIZ / "app/src/main/res/xml/data_extraction_rules.xml").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

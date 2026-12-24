@@ -13,7 +13,10 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.Spinner;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,6 +29,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,7 +37,15 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int PICK_IMAGE = 11;
 
+    private static final String[] MODOS = {"Libre", "Investigar con fuentes", "Resumir un enlace", "Tareas desde notas"};
+    private static final String[] PREFIJOS = {"",
+            "[Modo investigación] Busca en la web al menos 2 fuentes distintas, contrástalas y responde con un resumen breve y las URLs.\n",
+            "[Modo resumen] Lee la URL indicada y resume en 5 viñetas con las cifras clave.\n",
+            "[Modo tareas] Extrae del texto las tareas con responsable y fecha si aparecen, en una lista.\n"};
+
     private SecureStore store;
+    private Memoria memoria;
+    private Spinner modo;
     private LinearLayout chat;
     private ScrollView scroll;
     private EditText input;
@@ -48,6 +60,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new SecureStore(this);
+        memoria = new Memoria(this);
         construirUi();
         if (store.get("url").isEmpty()) {
             burbuja("Bienvenido. Abre Ajustes y escribe la URL de tu API (https://...), el modelo y tu clave. "
@@ -78,12 +91,20 @@ public class MainActivity extends Activity {
         Button nueva = new Button(this);
         nueva.setText("Nueva");
         nueva.setOnClickListener(v -> nuevaConversacion());
+        Button mem = new Button(this);
+        mem.setText("Memoria");
+        mem.setOnClickListener(v -> verMemoria());
         Button aj = new Button(this);
         aj.setText("Ajustes");
         aj.setOnClickListener(v -> ajustes());
         barra.addView(nueva);
+        barra.addView(mem);
         barra.addView(aj);
         raiz.addView(barra);
+
+        modo = new Spinner(this);
+        modo.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, MODOS));
+        raiz.addView(modo);
 
         scroll = new ScrollView(this);
         chat = new LinearLayout(this);
@@ -159,11 +180,13 @@ public class MainActivity extends Activity {
         enviar.setEnabled(false);
         estado.setText("Pensando…");
         final String clave = store.getApiKey();
+        final String enviado = PREFIJOS[modo.getSelectedItemPosition()] + texto;
+        final Memoria mem = store.get("memoria_off").isEmpty() ? memoria : null;
         hilo.execute(() -> {
             String respuesta;
             try {
-                Agent a = new Agent(url, clave, modelo);
-                respuesta = a.resolver(historial, texto, img, p -> runOnUiThread(() -> estado.setText(p)));
+                Agent a = new Agent(url, clave, modelo, mem);
+                respuesta = a.resolver(historial, enviado, img, p -> runOnUiThread(() -> estado.setText(p)));
                 historial.put(new JSONObject().put("role", "user").put("content", texto));
                 historial.put(new JSONObject().put("role", "assistant").put("content", respuesta));
                 while (historial.length() > 12) historial.remove(0);   // memoria corta
@@ -229,6 +252,10 @@ public class MainActivity extends Activity {
         EditText url = campo(l, "URL de la API (https://api.x.ai/v1)", store.get("url"), false);
         EditText mod = campo(l, "Modelo", store.get("modelo"), false);
         EditText key = campo(l, store.hasKey() ? "Clave (guardada; vacío = no cambiar)" : "Clave de API", "", true);
+        CheckBox recordar = new CheckBox(this);
+        recordar.setText("Recordar hechos sobre mí (solo en este teléfono)");
+        recordar.setChecked(store.get("memoria_off").isEmpty());
+        l.addView(recordar);
         new AlertDialog.Builder(this)
                 .setTitle("Ajustes del modelo")
                 .setView(l)
@@ -240,6 +267,7 @@ public class MainActivity extends Activity {
                     }
                     store.put("url", u);
                     store.put("modelo", mod.getText().toString().trim());
+                    store.put("memoria_off", recordar.isChecked() ? "" : "1");
                     String k = key.getText().toString().trim();
                     if (!k.isEmpty()) {
                         try {
@@ -252,6 +280,22 @@ public class MainActivity extends Activity {
                 .setNeutralButton("Borrar clave", (d, w) -> store.clearKey())
                 .setNegativeButton("Cancelar", null)
                 .show();
+    }
+
+    private void verMemoria() {
+        List<String> hs = memoria.todos();
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Lo que recuerdo de ti");
+        if (hs.isEmpty()) {
+            b.setMessage("Aún no recuerdo nada. Cuando me cuentes algo duradero (preferencias, proyectos...), lo anotaré aquí. "
+                    + "Todo queda solo en este teléfono y tú decides qué se borra.");
+        } else {
+            b.setItems(hs.toArray(new String[0]), (d, i) -> {
+                memoria.borrar(i);
+                Toast.makeText(this, "Recuerdo borrado", Toast.LENGTH_SHORT).show();
+            });
+            b.setNeutralButton("Borrar todo", (d, w) -> memoria.borrarTodo());
+        }
+        b.setNegativeButton("Cerrar", null).show();
     }
 
     private EditText campo(LinearLayout padre, String pista, String valor, boolean secreto) {

@@ -14,7 +14,7 @@ import java.net.URL;
 final class Llm {
     private Llm() {}
 
-    static String chat(String baseUrl, String apiKey, String model, JSONArray messages) throws Exception {
+    static String chat(String baseUrl, String apiKey, String model, JSONArray messages, int maxTokens) throws Exception {
         URL u = new URL(baseUrl.replaceAll("/+$", "") + "/chat/completions");
         if (!"https".equals(u.getProtocol())) throw new IOException("La URL del modelo debe ser https://");
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
@@ -29,7 +29,7 @@ final class Llm {
                 .put("model", model)
                 .put("messages", messages)
                 .put("temperature", 0.2)
-                .put("max_tokens", 1200);
+                .put("max_tokens", maxTokens);
         try (OutputStream os = c.getOutputStream()) {
             os.write(body.toString().getBytes("UTF-8"));
         }
