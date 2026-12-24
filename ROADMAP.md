@@ -150,3 +150,13 @@ commit 718e0ef): enrutamiento de modelos para agentes. El código es Rust, así 
 No tomado: gateway/servidor, bindings, traducción entre protocolos, router por prefill, costos/observabilidad (no aplican a un asistente personal gratis), Guardrails (licencia no declarada en la API de GitHub: revisar antes de copiar nada).
 Modelos candidatos (sin probar aquí): Nemotron 3 Nano 4B (pequeño, pensado para local/edge) y Nemotron Nano 9B v2 para el nivel barato; la API gratuita de NVIDIA (build.nvidia.com) y OpenRouter los ofrecen. Aviso: hay reportes de que los Nemotron pequeños fallan con *tool calling* nativo con varias herramientas; este proyecto usa un protocolo JSON propio, así que conviene pasar `--verificar-modelo`.
 Pendiente: llevar el enrutador a la versión web y Android; medir con un modelo real cuánto cupo ahorra.
+
+### Revisión completa (24-dic-2026): errores corregidos
+- **Seguridad/ajustes del panel:** la URL del modelo se validaba por prefijo de texto (`http://127.0.0.1.evil.com` pasaba y la clave viajaba sin cifrar) → ahora se compara el host analizado (`url_modelo_valida`).
+- **Panel:** `str.isdigit()` acepta dígitos como «²»; después `int()` fallaba y la conexión se cortaba sin respuesta → `_num` (solo ASCII), topes en ciclos/ejercicios y respuesta 500 controlada si un manejador falla.
+- **SSRF:** el bloqueo de IPs no cubría CGNAT (100.64/10) ni direcciones IPv4 mapeadas en IPv6 → ahora `not ip.is_global`. Pendiente (límite conocido): la resolución DNS se hace antes de conectar (DNS rebinding).
+- **Sandbox:** la salida iba por tuberías en memoria; un programa que imprimía sin parar llenaba la RAM antes del tiempo límite → ahora va a archivos acotados por `RLIMIT_FSIZE`.
+- **Config:** `sin_ejecucion` no estaba declarado (se creaba al vuelo en el panel) → campo con valor por defecto.
+- **Workflow `agente.yml`:** la entrada `ciclos` se interpolaba dentro del script (inyección de comandos para quien pueda lanzar el flujo) → ahora va por variable de entorno.
+- **Versión web:** la tarea actual se enviaba duplicada al modelo (estaba en el historial y se añadía otra vez) → corregido y con prueba.
+- Menores: conexiones SQLite sin cerrar explícitamente (CPython las libera, pero avisa con `-X dev`); tipos sin anotar señalados por mypy.

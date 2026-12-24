@@ -1329,6 +1329,44 @@ class TestEnrutador(unittest.TestCase):
             self.assertFalse(any(ok for _, ok, _ in enrutador.verificar_modelo(self.cfg())))
 
 
+class TestRevisionCompleta(unittest.TestCase):
+    """Errores hallados en la revisión de diciembre 2026."""
+
+    def test_url_del_modelo_compara_el_host_no_el_prefijo(self):
+        import app
+        for ok in ("https://api.groq.com/openai/v1", "http://127.0.0.1:11434/v1", "http://localhost:8080/v1"):
+            self.assertTrue(app.url_modelo_valida(ok), ok)
+        for mal in ("http://127.0.0.1.evil.com/v1", "http://localhost.evil.com", "http://api.x.ai/v1", "ftp://x", "https://", "http://[::1"):
+            self.assertFalse(app.url_modelo_valida(mal), mal)
+
+    def test_num_rechaza_digitos_unicode(self):
+        import app
+        self.assertTrue(app._num("42"))
+        for mal in ("²", "٣", "-1", "", "1e3", "9" * 20):
+            self.assertFalse(app._num(mal), mal)
+
+    def test_ssrf_bloquea_cgnat_y_mapeadas(self):
+        import asistente
+        for ip in ("100.64.0.1", "::ffff:127.0.0.1", "169.254.169.254", "0.0.0.0", "10.0.0.5", "::1"):
+            host = f"[{ip}]" if ":" in ip else ip
+            with self.assertRaises(ValueError, msg=ip):
+                asistente.url_segura(f"http://{host}/")
+
+    def test_sandbox_no_se_ahoga_con_salida_infinita(self):
+        import sandbox
+        c = Config(); c.sandbox_timeout_s = 3
+        with tempfile.TemporaryDirectory() as d:
+            t0 = time.time()
+            r = sandbox.run([sys.executable, "-c", "while True: print('x'*1000)"], Path(d), c)
+            self.assertLess(time.time() - t0, 3)           # corta por el límite de tamaño, no por memoria
+            self.assertLessEqual(len(r.stdout), 4000)
+            ok = sandbox.run([sys.executable, "-c", "print('hola')"], Path(d), c)
+            self.assertEqual((ok.returncode, ok.stdout.strip()), (0, "hola"))
+
+    def test_config_declara_sin_ejecucion(self):
+        self.assertFalse(Config().sin_ejecucion)
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())

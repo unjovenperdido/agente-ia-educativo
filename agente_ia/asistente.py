@@ -59,8 +59,10 @@ def url_segura(url: str) -> str:
     if u.scheme not in ("http", "https") or not u.hostname:
         raise ValueError("solo se permiten URLs http/https")
     for info in socket.getaddrinfo(u.hostname, None):
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if getattr(ip, "ipv4_mapped", None):          # ::ffff:127.0.0.1 es 127.0.0.1
+            ip = ip.ipv4_mapped
+        if not ip.is_global or ip.is_multicast:       # también cubre CGNAT 100.64/10, 0.0.0.0, etc.
             raise ValueError("dirección no pública bloqueada")
     return url
 

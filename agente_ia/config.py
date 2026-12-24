@@ -34,6 +34,7 @@ class Config:
     max_repo_mb: int = 50
     http_retries: int = 4            # Reintentos con espera creciente ante fallos de red/5xx
     max_rate_wait_s: int = 300       # Espera máxima por límite de peticiones (en la nube no conviene más)
+    sin_ejecucion: bool = False      # el panel lo activa si no hay aislamiento: nada de ejecutar código del modelo
     install_deps: bool = False       # Crear un venv por repo e instalar requirements.txt (solo wheels)
 
     # --- Almacenamiento ---

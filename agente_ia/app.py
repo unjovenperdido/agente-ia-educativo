@@ -33,6 +33,26 @@ from db import DB
 
 MAX_BODY = 20_000
 MAX_SUBIDA = {"/api/doc": 8_000_000, "/api/subir": 28_000_000}      # JSON con el archivo en base64
+def _num(x) -> bool:
+    """Entero decimal ASCII (str.isdigit() acepta dígitos como «²», que luego rompen int())."""
+    t = str(x)
+    return t.isascii() and t.isdigit() and len(t) < 12
+
+
+def url_modelo_valida(url: str) -> bool:
+    """https en cualquier host, o http solo hacia esta misma máquina. Se compara el host ya analizado:
+    comprobar el prefijo de texto dejaría pasar «http://127.0.0.1.evil.com» y la clave viajaría sin cifrar."""
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(url)
+        host = u.hostname or ""
+    except ValueError:
+        return False
+    if u.scheme == "https":
+        return bool(host)
+    return u.scheme == "http" and host in ("127.0.0.1", "localhost", "::1")
+
+
 CAMPOS = ("llm_base_url", "llm_model", "llm_model_capaz", "ollama_model", "stt_model", "whisper_model")
 SECRETOS = ("llm_api_key", "github_token")
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".mp4", ".mkv", ".webm", ".mov"}
@@ -223,6 +243,20 @@ def manejador(st: Estado, puerto: int):
             return bool(t) and hmac.compare_digest(t, st.token)
 
         def do_GET(self):
+            try:
+                self._get()
+            except Exception:
+                logging.getLogger("app").exception("error en GET %s", self.path.split("?")[0])
+                self._json(500, {"error": "error interno"})
+
+        def do_POST(self):
+            try:
+                self._post()
+            except Exception:
+                logging.getLogger("app").exception("error en POST %s", self.path)
+                self._json(500, {"error": "error interno"})
+
+        def _get(self):
             if not self._host_ok():
                 return self._json(403, {"error": "host no permitido"})
             ruta, _, q = self.path.partition("?")
@@ -239,9 +273,9 @@ def manejador(st: Estado, puerto: int):
                 return self._json(200, resumen(st))
             if ruta == "/api/conversaciones":
                 return self._json(200, conversaciones.listar(db))
-            if ruta == "/api/conversacion" and par.get("id", "").isdigit():
+            if ruta == "/api/conversacion" and _num(par.get("id", "")):
                 return self._json(200, conversaciones.mensajes(db, int(par["id"])))
-            if ruta == "/api/exportar" and par.get("id", "").isdigit():
+            if ruta == "/api/exportar" and _num(par.get("id", "")):
                 return self._send(200, conversaciones.exportar_md(db, int(par["id"])).encode(), "text/markdown; charset=utf-8")
             if ruta == "/api/docs":
                 return self._json(200, documentos.listar(db))
@@ -249,7 +283,7 @@ def manejador(st: Estado, puerto: int):
                 return self._json(200, json.loads(db.kv_get("hechos", "[]") or "[]"))
             self._json(404, {"error": "no encontrado"})
 
-        def do_POST(self):
+        def _post(self):
             if not self._host_ok() or not self._token_ok(self.headers.get("X-Token")):
                 return self._json(403, {"error": "no autorizado"})
             try:
@@ -267,10 +301,10 @@ def manejador(st: Estado, puerto: int):
                 if not texto:
                     return self._json(400, {"error": "escribe un mensaje"})
                 conv = datos.get("conv")
-                conv = int(conv) if str(conv).isdigit() and conversaciones.existe(db, int(conv)) else conversaciones.crear(db)
+                conv = int(conv) if _num(conv) and conversaciones.existe(db, int(conv)) else conversaciones.crear(db)
                 ok = st.lanzar("chat", lambda: hacer_chat(st, conv, texto))
                 return self._json(200, {"ok": ok, "conv": conv})
-            if self.path == "/api/conversacion/borrar" and str(datos.get("id", "")).isdigit():
+            if self.path == "/api/conversacion/borrar" and _num(datos.get("id", "")):
                 conversaciones.borrar(db, int(datos["id"]))
                 return self._json(200, {"ok": True})
             if self.path in ("/api/doc", "/api/subir"):
@@ -290,12 +324,12 @@ def manejador(st: Estado, puerto: int):
                     return self._json(200, {"ruta": f"subidos/{seguro}"})
                 except (ValueError, binascii.Error) as e:
                     return self._json(400, {"error": str(e) or "archivo inválido"})
-            if self.path == "/api/doc/borrar" and str(datos.get("id", "")).isdigit():
+            if self.path == "/api/doc/borrar" and _num(datos.get("id", "")):
                 documentos.borrar(db, int(datos["id"]))
                 return self._json(200, {"ok": True})
             if self.path == "/api/memoria/borrar":
                 hs = json.loads(db.kv_get("hechos", "[]") or "[]")
-                quitar = hs if datos.get("todo") else ([hs[int(datos["i"])]] if str(datos.get("i", "")).isdigit() and int(datos["i"]) < len(hs) else [])
+                quitar = hs if datos.get("todo") else ([hs[int(datos["i"])]] if _num(datos.get("i", "")) and int(datos["i"]) < len(hs) else [])
                 for h in quitar:
                     if db.has_fts:
                         with db.conn:
@@ -303,7 +337,7 @@ def manejador(st: Estado, puerto: int):
                 db.kv_set("hechos", json.dumps([h for h in hs if h not in quitar], ensure_ascii=False))
                 return self._json(200, {"ok": True})
             if self.path == "/api/ciclos":
-                n_c = int(datos.get("n", 1)) if str(datos.get("n", 1)).isdigit() else 1
+                n_c = min(50, int(datos.get("n", 1))) if _num(datos.get("n", 1)) else 1
                 return self._json(200, {"ok": st.lanzar("aprendizaje", lambda: hacer_ciclos(st, n_c))})
             if self.path == "/api/tarea":
                 texto = str(datos.get("texto", "")).strip()[:2000]
@@ -311,7 +345,7 @@ def manejador(st: Estado, puerto: int):
                     return self._json(400, {"error": "escribe una tarea"})
                 return self._json(200, {"ok": st.lanzar("tarea", lambda: hacer_tarea(st, texto))})
             if self.path == "/api/escuela":
-                n_ej = int(datos.get("n", 3)) if str(datos.get("n", 3)).isdigit() else 3
+                n_ej = min(10, int(datos.get("n", 3))) if _num(datos.get("n", 3)) else 3
                 return self._json(200, {"ok": st.lanzar("escuela", lambda: hacer_escuela(st, n_ej))})
             if self.path == "/api/ajustes":
                 a = dict(st.ajustes)
@@ -328,7 +362,7 @@ def manejador(st: Estado, puerto: int):
                 if "permitir_sin_aislamiento" in datos:
                     a["permitir_sin_aislamiento"] = bool(datos["permitir_sin_aislamiento"])
                 url = a.get("llm_base_url", "")
-                if url and not url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+                if url and not url_modelo_valida(url):
                     return self._json(400, {"error": "la URL del modelo debe ser https:// (o local)"})
                 guardar_ajustes(a)
                 st.ajustes = a

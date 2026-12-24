@@ -9,6 +9,7 @@ import os
 import shutil
 import signal
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,15 +49,28 @@ def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | N
                "--bind", str(cwd.parent), str(cwd.parent), "--proc", "/proc", "--dev", "/dev",
                "--unshare-net", "--unshare-pid", "--chdir", str(cwd), *cmd]
     t0 = time.time()
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, start_new_session=True,
-                            preexec_fn=_limits(cfg))
-    timed_out = False
-    try:
-        out, err = proc.communicate(timeout=cfg.sandbox_timeout_s)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        os.killpg(proc.pid, signal.SIGKILL)  # mata también procesos hijos
-        out, err = proc.communicate()
-    return RunResult(proc.returncode, timed_out, round(time.time() - t0, 2), (out or "")[-max_out:],
-                     (err or "")[-MAX_OUT:])
+    # La salida va a archivos temporales: RLIMIT_FSIZE los acota (50 MB). Con tuberías, un programa que imprime sin
+    # parar llenaba la memoria de este proceso antes de que venciera el tiempo.
+    with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
+                                start_new_session=True, preexec_fn=_limits(cfg))
+        timed_out = False
+        try:
+            proc.wait(timeout=cfg.sandbox_timeout_s)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)  # mata también procesos hijos
+            except ProcessLookupError:
+                pass
+            proc.wait()
+        dur = round(time.time() - t0, 2)
+        return RunResult(proc.returncode, timed_out, dur, _cola(fo, max_out), _cola(fe, MAX_OUT))
+
+
+def _cola(f, n: int) -> str:
+    """Últimos n caracteres (aprox.) del archivo, sin cargarlo entero."""
+    f.seek(0, os.SEEK_END)
+    tam = f.tell()
+    f.seek(max(0, tam - n * 4))
+    return f.read().decode("utf-8", errors="replace")[-n:]
