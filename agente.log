@@ -746,3 +746,52 @@ invalid key-value pair, expected key
 2026-12-23 17:39:58,281 INFO === Ciclo 360 (modo real) ===
 2026-12-23 17:40:13,703 INFO Dependencias instaladas: 11
 2026-12-23 17:44:11,276 INFO Agente detenido limpiamente en el ciclo 360
+2026-12-24 16:31:49,699 INFO Reencolados tras reinicio: 0
+2026-12-24 16:31:49,699 INFO === Ciclo 361 (modo real) ===
+2026-12-24 16:33:40,513 INFO === Ciclo 362 (modo real) ===
+2026-12-24 16:33:40,950 INFO Cola: +0 repos nuevos para 'python cli tool' (pág. 8)
+2026-12-24 16:34:12,136 WARNING Instalación por lotes fallida; una a una: 23 de 24
+2026-12-24 16:35:55,191 INFO === Ciclo 363 (modo real) ===
+2026-12-24 16:35:55,541 INFO Cola: +0 repos nuevos para 'python sqlalchemy' (pág. 5)
+2026-12-24 16:35:56,473 WARNING Plugin vulture: salió con código 1: mp_python.py:90: SyntaxWarning: invalid escape sequence '\s'
+  decl = re.findall('#.*coding\s*[:=]\s*[\w\d\-]+', prefix)
+2026-12-24 16:37:41,933 INFO === Ciclo 364 (modo real) ===
+2026-12-24 16:37:42,160 INFO Cola: +0 repos nuevos para 'python twisted' (pág. 2)
+2026-12-24 16:37:47,188 INFO === Ciclo 365 (modo real) ===
+2026-12-24 16:37:47,425 INFO Cola: +0 repos nuevos para 'python textual' (pág. 4)
+2026-12-24 16:37:52,454 INFO === Ciclo 366 (modo real) ===
+2026-12-24 16:37:52,705 INFO Cola: +0 repos nuevos para 'python streamlit' (pág. 4)
+2026-12-24 16:37:58,317 INFO === Ciclo 367 (modo real) ===
+2026-12-24 16:37:58,567 INFO Cola: +0 repos nuevos para 'python selenium' (pág. 5)
+2026-12-24 16:38:03,596 INFO === Ciclo 368 (modo real) ===
+2026-12-24 16:38:04,408 INFO Cola: +6 repos nuevos para 'python mcp' (pág. 2)
+2026-12-24 16:38:55,562 WARNING Instalación por lotes fallida; una a una: 19 de 20
+2026-12-24 16:40:36,718 INFO === Ciclo 369 (modo real) ===
+2026-12-24 16:41:13,672 INFO Dependencias instaladas: 17
+2026-12-24 16:42:54,765 INFO === Ciclo 370 (modo real) ===
+2026-12-24 16:47:08,553 INFO === Ciclo 371 (modo real) ===
+2026-12-24 16:47:37,131 INFO Dependencias instaladas: 23
+2026-12-24 16:49:38,429 INFO === Ciclo 372 (modo real) ===
+2026-12-24 16:49:38,753 INFO Cola: +0 repos nuevos para 'python pytest' (pág. 6)
+2026-12-24 16:50:58,148 INFO Dependencias instaladas: 52
+2026-12-24 16:52:56,466 INFO === Ciclo 373 (modo real) ===
+2026-12-24 16:52:56,789 INFO Cola: +0 repos nuevos para 'task automation python' (pág. 2)
+2026-12-24 16:54:28,817 WARNING Instalación por lotes fallida; una a una: 27 de 29
+2026-12-24 16:56:44,182 INFO === Ciclo 374 (modo real) ===
+2026-12-24 16:56:45,135 INFO Cola: +7 repos nuevos para 'python click' (pág. 2)
+2026-12-24 16:56:53,300 INFO Dependencias instaladas: 4
+2026-12-24 16:59:02,160 INFO === Ciclo 375 (modo real) ===
+2026-12-24 17:00:12,627 WARNING Instalación por lotes fallida; una a una: 26 de 27
+2026-12-24 17:01:53,643 INFO === Ciclo 376 (modo real) ===
+2026-12-24 17:02:03,390 INFO Dependencias instaladas: 8
+2026-12-24 17:03:52,835 INFO === Ciclo 377 (modo real) ===
+2026-12-24 17:04:03,451 INFO Dependencias instaladas: 12
+2026-12-24 17:05:53,364 INFO === Ciclo 378 (modo real) ===
+2026-12-24 17:06:14,135 INFO Dependencias instaladas: 21
+2026-12-24 17:07:54,071 INFO === Ciclo 379 (modo real) ===
+2026-12-24 17:07:54,423 INFO Cola: +0 repos nuevos para 'python whisper' (pág. 4)
+2026-12-24 17:08:05,513 INFO Dependencias instaladas: 10
+2026-12-24 17:10:04,520 INFO === Ciclo 380 (modo real) ===
+2026-12-24 17:10:04,852 INFO Cola: +0 repos nuevos para 'python rich' (pág. 4)
+2026-12-24 17:10:11,358 INFO Dependencias instaladas: 3
+2026-12-24 17:14:04,052 INFO Agente detenido limpiamente en el ciclo 380
