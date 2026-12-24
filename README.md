@@ -87,6 +87,14 @@ Progreso en `conocimiento/ESCUELA.md`. El código que escribe el modelo corre en
 Ojo: el modelo no puede "ver" las pruebas, pero un modelo pequeño aprenderá poco; con uno mejor (API gratuita) se nota más.
 
 ## App descargable (Linux)
+**Pestañas del panel:** Chat (conversaciones guardadas, ver cómo razonó, exportar a Markdown, adjuntar imagen/audio/video con 📎) ·
+Documentos (tu base de conocimiento: texto, markdown, código, csv, json y PDF; el asistente la consulta) · Memoria (hechos que
+recuerda de ti; los ves y borras) · Escuela (ejercicios de programación) · Aprendizaje (el agente que estudia repos de GitHub,
+solo con bubblewrap) · Ajustes (modelo, audio, token de GitHub).
+**Ver, oír y analizar:** imágenes con un modelo de visión (API compatible u Ollama: `gemma4:e4b`, `qwen3-vl`, `moondream`);
+audio con whisper.cpp (`WHISPER_MODEL`), `faster-whisper` o una API `/audio/transcriptions` (`STT_MODEL`); video = fotogramas
+(ffmpeg) + audio. Dependencias opcionales: `sudo apt install ffmpeg poppler-utils bubblewrap`.
+
 Descarga de **Releases**: `agente-ia_<versión>_all.deb` (o `agente-ia.pyz`, un solo archivo) y `SHA256SUMS`.
 ```
 sha256sum -c SHA256SUMS --ignore-missing      # comprueba que la descarga no está alterada

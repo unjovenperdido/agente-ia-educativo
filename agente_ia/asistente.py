@@ -27,6 +27,8 @@ from memory import recall
 from razonamiento import (GuardaBucles, comprimir, complejidad, envolver_no_confiable, escanear, extraer_hechos,
                           tiempo_actual)
 from sandbox import run as sandbox_run
+import documentos
+import multimodal
 
 MAX_PASOS = 12
 OBS_MAX = 3000          # caracteres de observación que ve el modelo
@@ -167,15 +169,38 @@ def t_leer_habilidad(cfg, db, nombre: str = "", **_) -> str:
     return (skills_dir(cfg) / str(nombre) / "SKILL.md").read_text(errors="replace")[:OBS_MAX]
 
 
+def t_buscar_documentos(cfg, db, consulta: str = "", **_) -> str:
+    hits = documentos.buscar(db, str(consulta), 4)
+    return "\n---\n".join(f"[{h['doc']}] {h['texto']}" for h in hits) or "no hay nada en tus documentos sobre eso"
+
+
+def t_ver_imagen(cfg, db, ruta: str = "", pregunta: str = "", **_) -> str:
+    return multimodal.ver_imagen(cfg, safe_path(cfg, str(ruta)), str(pregunta))
+
+
+def t_transcribir_audio(cfg, db, ruta: str = "", **_) -> str:
+    return multimodal.transcribir(cfg, safe_path(cfg, str(ruta)))[:OBS_MAX]
+
+
+def t_analizar_video(cfg, db, ruta: str = "", pregunta: str = "", **_) -> str:
+    return multimodal.analizar_video(cfg, safe_path(cfg, str(ruta)), str(pregunta))
+
+
 def t_pensar(cfg, db, pensamiento: str = "", **_) -> str:
     """Bloc de razonamiento sin coste (idea de OpenJarvis `think`): sirve para planear antes de actuar."""
     return str(pensamiento)[:1500] or "(vacío)"
 
 
-EXTERNAS = {"buscar_web": "la web", "leer_url": "una página web", "leer_archivo": "un archivo"}
+EXTERNAS = {"buscar_web": "la web", "leer_url": "una página web", "leer_archivo": "un archivo",
+            "buscar_documentos": "tus documentos", "ver_imagen": "una imagen", "transcribir_audio": "un audio",
+            "analizar_video": "un video"}
 
 HERRAMIENTAS = {
     "pensar": (t_pensar, 'pensamiento: razona paso a paso o haz un plan antes de actuar (no tiene efectos)'),
+    "buscar_documentos": (t_buscar_documentos, 'consulta: busca en los documentos que el usuario subió (notas, PDFs...)'),
+    "ver_imagen": (t_ver_imagen, 'ruta (en subidos/), pregunta: describe o responde sobre una imagen'),
+    "transcribir_audio": (t_transcribir_audio, 'ruta (en subidos/): transcribe un audio o la voz de un video'),
+    "analizar_video": (t_analizar_video, 'ruta (en subidos/), pregunta: resume un video (fotogramas + audio)'),
     "buscar_web": (t_buscar_web, 'query: texto a buscar'),
     "leer_url": (t_leer_url, 'url: página http(s) pública; devuelve su texto'),
     "listar_archivos": (t_listar_archivos, 'sin argumentos'),
@@ -236,7 +261,8 @@ def parse_accion(text: str) -> dict | None:
     return obj if isinstance(obj, dict) else None
 
 
-def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = None) -> dict:
+def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = None,
+             historial: list[dict] | None = None, on_paso=None) -> dict:
     """Bucle ReAct con las piezas de OpenJarvis: complejidad→presupuesto, guarda de bucles, observaciones no confiables
     delimitadas/escaneadas, compresión de contexto y memoria de hechos. Devuelve {respuesta, pasos, herramientas, terminado}."""
     if not available(cfg):
@@ -246,8 +272,15 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
     limite = max_pasos or pasos_nivel
     previo = recall(db, tarea, 3)
     ctx = ("\nRecuerdos relevantes:\n" + "\n".join(f"- {h['snippet']}" for h in previo)) if previo else ""
-    msgs = [{"role": "system", "content": sistema(db, tarea)}, {"role": "user", "content": f"Tarea: {tarea}{ctx}"}]
+    msgs = [{"role": "system", "content": sistema(db, tarea)}, *(historial or []),
+            {"role": "user", "content": f"Tarea: {tarea}{ctx}"}]
     usadas: list[str] = []
+    pasos_txt: list[str] = []
+
+    def anotar(t: str) -> None:
+        pasos_txt.append(t)
+        if on_paso:
+            on_paso(t)
     guarda = GuardaBucles()
     for paso in range(1, limite + 1):
         texto = chat(cfg, comprimir(msgs), max_tokens=tokens)
@@ -262,16 +295,19 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
             respuesta = str(accion["respuesta"])
             db.log_trace(0, "asistente", "respuesta", {"tarea": tarea[:200], "pasos": paso, "herramientas": usadas, "nivel": nivel})
             nuevos = guardar_hechos(db, extraer_hechos(cfg, tarea, respuesta))
-            return {"respuesta": respuesta, "pasos": paso, "herramientas": usadas, "terminado": True, "hechos_nuevos": nuevos}
+            return {"respuesta": respuesta, "pasos": paso, "herramientas": usadas, "terminado": True, "hechos_nuevos": nuevos,
+                    "detalle": pasos_txt}
         nombre, args = accion.get("herramienta"), accion.get("args") or {}
         if nombre not in HERRAMIENTAS or not isinstance(args, dict):
             obs = f"Herramienta desconocida. Disponibles: {', '.join(HERRAMIENTAS)}"
         else:
             v = guarda.comprobar(nombre, json.dumps(args, sort_keys=True, ensure_ascii=False))
             if v.bloqueado:
+                anotar(f"guarda de bucles bloqueó {nombre}")
                 obs = f"Guarda de bucles: {v.motivo}. Cambia de enfoque o da tu mejor respuesta final con lo que ya tienes."
             else:
                 usadas.append(nombre)
+                anotar(f"{nombre}: " + (json.dumps(args, ensure_ascii=False)[:160] if args else ""))
                 try:
                     obs = HERRAMIENTAS[nombre][0](cfg, db, **args)
                 except Exception as e:
@@ -284,7 +320,8 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
         if log:
             log.info("[asistente] paso %d: %s", paso, nombre)
         msgs.append({"role": "user", "content": f"Resultado de {nombre}:\n{str(obs)[:OBS_MAX]}"})
-    return {"respuesta": "Llegué al límite de pasos sin terminar.", "pasos": limite, "herramientas": usadas, "terminado": False}
+    return {"respuesta": "Llegué al límite de pasos sin terminar.", "pasos": limite, "herramientas": usadas, "terminado": False,
+            "detalle": pasos_txt}
 
 
 def guardar(cfg: Config, tarea: str, r: dict) -> Path:

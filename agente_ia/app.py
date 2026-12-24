@@ -11,8 +11,11 @@ Lo que NO hace: no es un aislamiento total frente a código malicioso; no cifra 
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 import json
+import logging
 import os
 import secrets
 import shutil
@@ -23,11 +26,17 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import conversaciones
+import documentos
 from config import Config
 from db import DB
 
 MAX_BODY = 20_000
-CAMPOS = ("llm_base_url", "llm_model", "ollama_model")
+MAX_SUBIDA = {"/api/doc": 8_000_000, "/api/subir": 28_000_000}      # JSON con el archivo en base64
+CAMPOS = ("llm_base_url", "llm_model", "ollama_model", "stt_model", "whisper_model")
+SECRETOS = ("llm_api_key", "github_token")
+MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".mp4", ".mkv", ".webm", ".mov"}
+MAX_MEDIA = 20_000_000
 
 
 def data_dir() -> Path:
@@ -76,6 +85,8 @@ def construir_config(ajustes: dict, aislado: bool) -> Config:
             setattr(cfg, k, ajustes[k])
     if ajustes.get("llm_api_key"):
         cfg.llm_api_key = ajustes["llm_api_key"]
+    if ajustes.get("github_token"):
+        cfg.github_token = ajustes["github_token"]
     cfg.use_bwrap = aislado
     cfg.sin_ejecucion = not (aislado or ajustes.get("permitir_sin_aislamiento"))
     cfg.ensure_dirs()
@@ -89,6 +100,7 @@ class Estado:
         self.aislado = bwrap_funciona()
         self.lock = threading.Lock()
         self.job: dict = {"estado": "libre"}
+        self.pasos: list[str] = []
 
     def cfg(self) -> Config:
         return construir_config(self.ajustes, self.aislado)
@@ -102,9 +114,9 @@ class Estado:
         def correr():
             try:
                 res = fn()
-                self.job = {"estado": "listo", "nombre": nombre, "resultado": res}
+                self.job = {"estado": "listo", "nombre": nombre, "resultado": res, "fin": time.time()}
             except Exception as e:      # el panel nunca debe caerse por un fallo del modelo o de una herramienta
-                self.job = {"estado": "error", "nombre": nombre, "resultado": f"{type(e).__name__}: {e}"}
+                self.job = {"estado": "error", "nombre": nombre, "resultado": f"{type(e).__name__}: {e}", "fin": time.time()}
         threading.Thread(target=correr, daemon=True).start()
         return True
 
@@ -115,14 +127,53 @@ def resumen(st: Estado) -> dict:
     from curriculo import EJERCICIOS
     p = escuela.progreso(DB(cfg.db_path))
     a = st.ajustes
-    return {"job": st.job, "aislado": st.aislado, "sin_ejecucion": cfg.sin_ejecucion,
+    d = DB(cfg.db_path)
+    ap = {"ciclo": int(d.kv_get("cycle", 0)),
+          "repos": {r["status"]: r["n"] for r in d.conn.execute("SELECT status, COUNT(*) n FROM repos GROUP BY status")},
+          "lecciones": d.conn.execute("SELECT COUNT(*) FROM lessons").fetchone()[0],
+          "recientes": [f"{r['repo']}: {r['text']}" for r in d.conn.execute("SELECT repo, text FROM lessons ORDER BY id DESC LIMIT 8")]}
+    return {"job": st.job, "pasos": st.pasos, "aprendizaje": ap, "aislado": st.aislado, "sin_ejecucion": cfg.sin_ejecucion,
             "modelo": bool(cfg.llm_base_url or cfg.ollama_model),
             "ajustes": {"llm_base_url": a.get("llm_base_url", ""), "llm_model": a.get("llm_model", ""),
                         "ollama_model": a.get("ollama_model", ""), "tiene_clave": bool(a.get("llm_api_key")),
+                        "stt_model": a.get("stt_model", ""), "whisper_model": a.get("whisper_model", ""),
+                        "tiene_github": bool(a.get("github_token")),
                         "permitir_sin_aislamiento": bool(a.get("permitir_sin_aislamiento"))},
             "escuela": {"nivel": escuela.nivel_desbloqueado(p),
                         "resueltos": sum(1 for v in p.values() if v.get("resuelto")), "total": len(EJERCICIOS)},
             "datos": str(cfg.base_dir)}
+
+
+def hacer_chat(st: Estado, conv: int, texto: str):
+    import asistente
+    cfg = st.cfg()
+    db = DB(cfg.db_path)
+    previo = conversaciones.historial(db, conv)
+    conversaciones.agregar(db, conv, "user", texto)
+    st.pasos = []
+    r = asistente.resolver(cfg, db, texto, historial=previo, on_paso=st.pasos.append)
+    conversaciones.agregar(db, conv, "assistant", r["respuesta"], r.get("detalle", []))
+    return {"conv": conv, "respuesta": r["respuesta"]}
+
+
+def hacer_ciclos(st: Estado, n: int):
+    """Ciclos del agente que estudia repositorios de GitHub (el bucle original). Ejecuta código ajeno: solo con aislamiento."""
+    import agent
+    from github_client import GitHubClient
+    cfg = st.cfg()
+    if not st.aislado:
+        return {"error": "Estudiar repositorios ejecuta código ajeno: instala bubblewrap (sudo apt install bubblewrap)."}
+    cfg.simulate, cfg.execute_untrusted, cfg.install_deps = False, True, False
+    log = logging.getLogger("agente")
+    db, gh = DB(cfg.db_path), GitHubClient(cfg, log)
+    db.recover()
+    hechos = 0
+    for _ in range(max(1, min(n, 10))):
+        ciclo = int(db.kv_get("cycle", 0)) + 1
+        agent.run_cycle(cfg, db, gh, log, ciclo)
+        db.kv_set("cycle", ciclo)
+        hechos += 1
+    return {"ciclos": hechos}
 
 
 def hacer_tarea(st: Estado, texto: str):
@@ -180,8 +231,22 @@ def manejador(st: Estado, puerto: int):
                 if not self._token_ok(t):
                     return self._send(403, "Abre la dirección completa que mostró el programa.".encode(), "text/plain; charset=utf-8")
                 return self._send(200, PAGINA.encode(), "text/html; charset=utf-8")
-            if ruta == "/api/estado" and self._token_ok(self.headers.get("X-Token")):
+            if not self._token_ok(self.headers.get("X-Token")):
+                return self._json(404, {"error": "no encontrado"})
+            db = DB(st.cfg().db_path)
+            par = dict(x.split("=", 1) for x in q.split("&") if "=" in x)
+            if ruta == "/api/estado":
                 return self._json(200, resumen(st))
+            if ruta == "/api/conversaciones":
+                return self._json(200, conversaciones.listar(db))
+            if ruta == "/api/conversacion" and par.get("id", "").isdigit():
+                return self._json(200, conversaciones.mensajes(db, int(par["id"])))
+            if ruta == "/api/exportar" and par.get("id", "").isdigit():
+                return self._send(200, conversaciones.exportar_md(db, int(par["id"])).encode(), "text/markdown; charset=utf-8")
+            if ruta == "/api/docs":
+                return self._json(200, documentos.listar(db))
+            if ruta == "/api/memoria":
+                return self._json(200, json.loads(db.kv_get("hechos", "[]") or "[]"))
             self._json(404, {"error": "no encontrado"})
 
         def do_POST(self):
@@ -189,13 +254,57 @@ def manejador(st: Estado, puerto: int):
                 return self._json(403, {"error": "no autorizado"})
             try:
                 n = int(self.headers.get("Content-Length", "0"))
-                if n > MAX_BODY:
+                if n < 0 or n > MAX_SUBIDA.get(self.path, MAX_BODY):
                     return self._json(413, {"error": "petición demasiado grande"})
                 datos = json.loads(self.rfile.read(n) or b"{}")
                 if not isinstance(datos, dict):
                     raise ValueError
             except ValueError:
                 return self._json(400, {"error": "JSON inválido"})
+            db = DB(st.cfg().db_path)
+            if self.path == "/api/chat":
+                texto = str(datos.get("texto", "")).strip()[:4000]
+                if not texto:
+                    return self._json(400, {"error": "escribe un mensaje"})
+                conv = datos.get("conv")
+                conv = int(conv) if str(conv).isdigit() and conversaciones.existe(db, int(conv)) else conversaciones.crear(db)
+                ok = st.lanzar("chat", lambda: hacer_chat(st, conv, texto))
+                return self._json(200, {"ok": ok, "conv": conv})
+            if self.path == "/api/conversacion/borrar" and str(datos.get("id", "")).isdigit():
+                conversaciones.borrar(db, int(datos["id"]))
+                return self._json(200, {"ok": True})
+            if self.path in ("/api/doc", "/api/subir"):
+                try:
+                    nombre = str(datos.get("nombre", ""))[:200]
+                    raw = base64.b64decode(str(datos.get("b64", "")), validate=True)
+                    if self.path == "/api/doc":
+                        return self._json(200, documentos.agregar(db, nombre, raw))
+                    ext = Path(nombre).suffix.lower()
+                    if ext not in MEDIA or len(raw) > MAX_MEDIA:
+                        raise ValueError("formato no admitido o archivo mayor de 20 MB")
+                    import asistente
+                    destino = asistente.workspace(st.cfg()) / "subidos"
+                    destino.mkdir(exist_ok=True)
+                    seguro = documentos.nombre_seguro(nombre)
+                    (destino / seguro).write_bytes(raw)
+                    return self._json(200, {"ruta": f"subidos/{seguro}"})
+                except (ValueError, binascii.Error) as e:
+                    return self._json(400, {"error": str(e) or "archivo inválido"})
+            if self.path == "/api/doc/borrar" and str(datos.get("id", "")).isdigit():
+                documentos.borrar(db, int(datos["id"]))
+                return self._json(200, {"ok": True})
+            if self.path == "/api/memoria/borrar":
+                hs = json.loads(db.kv_get("hechos", "[]") or "[]")
+                quitar = hs if datos.get("todo") else ([hs[int(datos["i"])]] if str(datos.get("i", "")).isdigit() and int(datos["i"]) < len(hs) else [])
+                for h in quitar:
+                    if db.has_fts:
+                        with db.conn:
+                            db.conn.execute("DELETE FROM memory_fts WHERE kind='hecho' AND text=?", (h,))
+                db.kv_set("hechos", json.dumps([h for h in hs if h not in quitar], ensure_ascii=False))
+                return self._json(200, {"ok": True})
+            if self.path == "/api/ciclos":
+                n_c = int(datos.get("n", 1)) if str(datos.get("n", 1)).isdigit() else 1
+                return self._json(200, {"ok": st.lanzar("aprendizaje", lambda: hacer_ciclos(st, n_c))})
             if self.path == "/api/tarea":
                 texto = str(datos.get("texto", "")).strip()[:2000]
                 if not texto:
@@ -209,10 +318,13 @@ def manejador(st: Estado, puerto: int):
                 for k in CAMPOS:
                     if k in datos:
                         a[k] = str(datos[k]).strip()[:200]
-                if datos.get("llm_api_key"):
-                    a["llm_api_key"] = str(datos["llm_api_key"]).strip()[:300]
+                for k in SECRETOS:
+                    if datos.get(k):
+                        a[k] = str(datos[k]).strip()[:300]
                 if datos.get("borrar_clave"):
                     a.pop("llm_api_key", None)
+                if datos.get("borrar_github"):
+                    a.pop("github_token", None)
                 if "permitir_sin_aislamiento" in datos:
                     a["permitir_sin_aislamiento"] = bool(datos["permitir_sin_aislamiento"])
                 url = a.get("llm_base_url", "")
@@ -249,48 +361,98 @@ def servir(abrir: bool = True, puerto: int = 0) -> None:
         srv.server_close()
 
 
-PAGINA = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+PAGINA = r"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agente IA</title><style>
-:root{--bg:#fff;--fg:#1d2330;--mut:#5b6475;--bd:#d9dde6;--ac:#2f5bd8;--card:#f6f7fb}
-@media(prefers-color-scheme:dark){:root{--bg:#14171f;--fg:#e8eaf0;--mut:#9aa3b5;--bd:#2a3040;--ac:#7aa2ff;--card:#1c2030}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:1.6rem}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin:10px 0}
-textarea,input{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
-button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer;margin-top:8px}
-button:disabled{opacity:.5}.mut{color:var(--mut);font-size:.9rem}pre{white-space:pre-wrap;word-wrap:break-word}
-label{display:block;margin-top:8px}</style></head><body><main>
-<h1>Agente IA <span class="mut">· local y gratuito</span></h1><div id="aviso" class="card" hidden></div>
-<h2>Pídele una tarea</h2><div class="card"><textarea id="tarea" rows="3" placeholder="Ej.: busca en la web qué es X y resúmelo"></textarea>
-<button id="bt" onclick="tarea()">Enviar</button></div>
-<h2>Escuela de programación</h2><div class="card"><div id="esc" class="mut"></div>
-<label>Ejercicios a practicar <input id="nej" type="number" min="1" max="15" value="3" style="width:80px"></label>
-<button onclick="escuela()">Practicar</button></div>
-<h2>Resultado</h2><div class="card"><pre id="res" class="mut">Aún no hay nada.</pre></div>
-<h2>Ajustes del modelo</h2><div class="card"><div class="mut">Usa Ollama local o una API compatible con OpenAI (nivel gratuito). La clave se guarda solo en tu equipo.</div>
-<label>URL de la API <input id="url" placeholder="https://api.x.ai/v1"></label>
-<label>Modelo <input id="mod"></label><label>Modelo de Ollama (alternativa local) <input id="oll" placeholder="qwen3:4b"></label>
-<label>Clave de API <input id="key" type="password" autocomplete="off" placeholder="(vacío = no cambiar)"></label>
+:root{--bg:#fff;--fg:#1d2330;--mut:#5b6475;--bd:#d9dde6;--ac:#2f5bd8;--card:#f6f7fb;--me:#2f5bd8;--bot:#eef0f6}
+@media(prefers-color-scheme:dark){:root{--bg:#14171f;--fg:#e8eaf0;--mut:#9aa3b5;--bd:#2a3040;--ac:#7aa2ff;--card:#1c2030;--me:#3b5fc4;--bot:#232838}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+header{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 16px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:2}
+header b{margin-right:8px}nav button{background:none;color:var(--fg);border:0;padding:6px 10px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--card);color:var(--ac);font-weight:600}main{max-width:820px;margin:0 auto;padding:14px 16px 90px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:10px 0}
+textarea,input,select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button.p{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.s{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+button:disabled{opacity:.5}.mut{color:var(--mut);font-size:.9rem}.fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fila>.grow{flex:1;min-width:140px}
+.m{padding:8px 12px;border-radius:12px;margin:8px 0;white-space:pre-wrap;word-wrap:break-word;max-width:92%}.m.user{background:var(--me);color:#fff;margin-left:auto}.m.assistant{background:var(--bot)}
+details{font-size:.85rem;color:var(--mut);margin-top:6px}pre{white-space:pre-wrap;word-wrap:break-word;margin:0}label{display:block;margin-top:8px}
+.item{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)}.item:last-child{border:0}
+#entrada{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--bd);padding:10px 16px}#entrada .fila{max-width:820px;margin:0 auto}
+</style></head><body>
+<header><b>Agente IA</b><nav id="nav"></nav></header><main>
+<div id="aviso" class="card" hidden></div>
+<section id="t-chat"><div class="fila"><select id="convs" class="grow"></select>
+<button class="s" onclick="nueva()">Nueva</button><button class="s" onclick="exportar()">Exportar</button><button class="s" onclick="borrarConv()">Borrar</button></div>
+<div id="msgs"></div><div id="pensando" class="mut"></div></section>
+<section id="t-docs" hidden><div class="card"><b>Tus documentos</b><div class="mut">Sube notas, textos, código o PDF. El asistente los consulta cuando lo necesita. Todo queda en este equipo.</div>
+<input id="fdoc" type="file" style="margin-top:8px"><button class="p" style="margin-top:8px" onclick="subirDoc()">Añadir</button></div><div id="docs" class="card"></div></section>
+<section id="t-mem" hidden><div class="card"><b>Lo que recuerdo de ti</b><div class="mut">Hechos duraderos que el asistente anotó de tus conversaciones. Tú decides qué se queda.</div>
+<div id="hechos"></div><button class="s" style="margin-top:8px" onclick="borrarMem(null)">Borrar todo</button></div></section>
+<section id="t-esc" hidden><div class="card"><b>Escuela de programación</b><div id="esc" class="mut"></div>
+<label>Ejercicios a practicar <input id="nej" type="number" min="1" max="15" value="3" style="width:90px"></label>
+<button class="p" style="margin-top:8px" onclick="escuela()">Practicar</button></div><div class="card"><pre id="resesc" class="mut">Aún no hay nada.</pre></div></section>
+<section id="t-apr" hidden><div class="card"><b>Aprendizaje autónomo</b><div class="mut">El agente estudia repositorios públicos de GitHub y prueba su código en una sandbox. Requiere bubblewrap.</div>
+<div id="apr" style="margin:8px 0"></div><div class="fila"><input id="nci" type="number" min="1" max="10" value="2" style="width:90px"><button class="p" onclick="ciclos()">Ejecutar ciclos</button></div></div>
+<div class="card"><b>Lecciones recientes</b><pre id="lec" class="mut"></pre></div><div class="card"><pre id="resapr" class="mut"></pre></div></section>
+<section id="t-aj" hidden><div class="card"><div class="mut">Modelo: Ollama local o una API compatible con OpenAI (nivel gratuito). Las claves se guardan solo en tu equipo, con permisos privados.</div>
+<label>URL de la API <input id="url" placeholder="https://api.x.ai/v1"></label><label>Modelo <input id="mod"></label>
+<label>Modelo de Ollama (alternativa local) <input id="oll" placeholder="qwen3:4b"></label>
+<label>Clave de API <input id="key" type="password" autocomplete="off"></label>
+<label>Audio — modelo Whisper de la API (opcional) <input id="stt" placeholder="p. ej. el de tu proveedor"></label>
+<label>Audio — archivo de whisper.cpp (opcional) <input id="wsp" placeholder="/ruta/ggml-small.bin"></label>
+<label>Token de GitHub (opcional, sube el límite de peticiones) <input id="gh" type="password" autocomplete="off"></label>
 <label><input id="sin" type="checkbox" style="width:auto"> Permitir ejecutar código sin aislamiento de red (no recomendado)</label>
-<button onclick="guardar()">Guardar</button> <button onclick="guardar(true)" style="background:#a33">Borrar clave</button></div>
-<p class="mut" id="datos"></p></main><script>
+<div class="fila" style="margin-top:8px"><button class="p" onclick="guardar()">Guardar</button><button class="s" onclick="guardar('clave')">Borrar clave</button><button class="s" onclick="guardar('github')">Borrar token GitHub</button></div>
+<p class="mut" id="datos"></p></div></section></main>
+<div id="entrada"><div class="fila"><button class="s" title="Adjuntar imagen, audio o video" onclick="document.getElementById('fmed').click()">📎</button>
+<input id="fmed" type="file" hidden accept="image/*,audio/*,video/*" onchange="adjuntar()"><textarea id="txt" rows="1" class="grow" placeholder="Escribe aquí (Enter envía, Mayús+Enter salto)"></textarea>
+<button id="bt" class="p" onclick="enviar()">Enviar</button></div><div id="adj" class="mut" style="max-width:820px;margin:4px auto 0"></div></div>
+<script>
 const T=new URLSearchParams(location.search).get('t');history.replaceState(null,'','/');
-const api=(p,b)=>fetch(p,{method:b?'POST':'GET',headers:{'X-Token':T,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
-const $=i=>document.getElementById(i);
-async function ref(){const s=await api('/api/estado');if(s.error)return;
-$('esc').textContent=`Nivel ${s.escuela.nivel} · resueltos ${s.escuela.resueltos}/${s.escuela.total}`;
-$('url').value=s.ajustes.llm_base_url;$('mod').value=s.ajustes.llm_model;$('oll').value=s.ajustes.ollama_model;
-$('sin').checked=s.ajustes.permitir_sin_aislamiento;$('key').placeholder=s.ajustes.tiene_clave?'(guardada; vacío = no cambiar)':'(sin clave)';
-$('datos').textContent='Datos en: '+s.datos;const av=[];
-if(!s.modelo)av.push('Falta configurar un modelo (Ajustes).');
-if(s.sin_ejecucion)av.push('Ejecución de código desactivada: instala bubblewrap (sudo apt install bubblewrap).');
-$('aviso').hidden=!av.length;$('aviso').textContent=av.join(' ');
-const j=s.job;$('bt').disabled=j.estado==='ejecutando';
-if(j.estado==='ejecutando')$('res').textContent='Trabajando… (puede tardar con modelos locales)';
-else if(j.estado!=='libre')$('res').textContent=typeof j.resultado==='string'?j.resultado:JSON.stringify(j.resultado,null,1);}
-async function tarea(){const t=$('tarea').value.trim();if(!t)return;const r=await api('/api/tarea',{texto:t});if(!r.ok)alert('Ya hay un trabajo en curso');ref()}
+const H={'X-Token':T,'Content-Type':'application/json'};
+const api=(p,b)=>fetch(p,{method:b?'POST':'GET',headers:H,body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+const $=i=>document.getElementById(i);const TABS=[['chat','Chat'],['docs','Documentos'],['mem','Memoria'],['esc','Escuela'],['apr','Aprendizaje'],['aj','Ajustes']];
+let tab='chat',conv=null,adjunto='',ocupado=false,vistoJob=null;
+$('nav').innerHTML='';TABS.forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.id='b-'+k;b.onclick=()=>ir(k);$('nav').appendChild(b)});
+function ir(k){tab=k;TABS.forEach(([x])=>{$('t-'+x).hidden=x!==k;$('b-'+x).className=x===k?'on':''});$('entrada').hidden=k!=='chat';if(k==='docs')docs();if(k==='mem')mem();ref()}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+async function convs(sel){const l=await api('/api/conversaciones');const s=$('convs');s.innerHTML='';const o0=el('option','','— conversación nueva —');o0.value='';s.appendChild(o0);
+l.forEach(c=>{const o=el('option','',c.titulo+' ('+c.n+')');o.value=c.id;s.appendChild(o)});s.value=sel||'';}
+$('convs').onchange=()=>{conv=$('convs').value||null;cargar()};
+async function cargar(){const box=$('msgs');box.innerHTML='';if(!conv)return;const ms=await api('/api/conversacion?id='+conv);
+ms.forEach(m=>{const d=el('div','m '+m.rol,m.texto);if(m.pasos&&m.pasos.length){const dt=el('details');dt.appendChild(el('summary','','Cómo lo resolvió'));dt.appendChild(el('pre','',m.pasos.join('\n')));d.appendChild(dt)}box.appendChild(d)});window.scrollTo(0,document.body.scrollHeight)}
+function nueva(){conv=null;$('convs').value='';$('msgs').innerHTML=''}
+async function borrarConv(){if(!conv||!confirm('¿Borrar esta conversación?'))return;await api('/api/conversacion/borrar',{id:+conv});conv=null;await convs();$('msgs').innerHTML=''}
+async function exportar(){if(!conv)return;const r=await fetch('/api/exportar?id='+conv,{headers:H});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='conversacion-'+conv+'.md';a.click()}
+function b64(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)})}
+async function adjuntar(){const f=$('fmed').files[0];if(!f)return;$('adj').textContent='Subiendo '+f.name+'…';const r=await api('/api/subir',{nombre:f.name,b64:await b64(f)});
+if(r.error){$('adj').textContent='Error: '+r.error;adjunto=''}else{adjunto=r.ruta;$('adj').textContent='Adjunto: '+r.ruta+' (el asistente lo verá con su herramienta de imágenes/audio/video)'}$('fmed').value=''}
+async function enviar(){const t=$('txt').value.trim();if(!t||ocupado)return;const texto=adjunto?t+'\n[archivo adjunto: '+adjunto+']':t;$('txt').value='';adjunto='';$('adj').textContent='';
+const r=await api('/api/chat',{conv:conv?+conv:null,texto});if(!r.ok){alert('Ya hay un trabajo en curso');return}conv=String(r.conv);
+$('msgs').appendChild(el('div','m user',texto));await convs(conv);ref()}
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviar()}});
+async function docs(){const l=await api('/api/docs');const b=$('docs');b.innerHTML='';if(!l.length)b.appendChild(el('div','mut','Aún no hay documentos.'));
+l.forEach(d=>{const f=el('div','item');f.appendChild(el('span','',d.nombre+' · '+d.trozos+' trozos'));const x=el('button','s','Quitar');x.onclick=async()=>{await api('/api/doc/borrar',{id:d.id});docs()};f.appendChild(x);b.appendChild(f)})}
+async function subirDoc(){const f=$('fdoc').files[0];if(!f)return;const r=await api('/api/doc',{nombre:f.name,b64:await b64(f)});if(r.error)alert(r.error);$('fdoc').value='';docs()}
+async function mem(){const l=await api('/api/memoria');const b=$('hechos');b.innerHTML='';if(!l.length)b.appendChild(el('div','mut','Aún no recuerdo nada.'));
+l.forEach((h,i)=>{const f=el('div','item');f.appendChild(el('span','',h));const x=el('button','s','Borrar');x.onclick=()=>borrarMem(i);f.appendChild(x);b.appendChild(f)})}
+async function borrarMem(i){if(i===null&&!confirm('¿Borrar toda la memoria?'))return;await api('/api/memoria/borrar',i===null?{todo:true}:{i});mem()}
 async function escuela(){const r=await api('/api/escuela',{n:+$('nej').value});if(!r.ok)alert('Ya hay un trabajo en curso');ref()}
-async function guardar(borrar){const b={llm_base_url:$('url').value,llm_model:$('mod').value,ollama_model:$('oll').value,permitir_sin_aislamiento:$('sin').checked};
-if($('key').value)b.llm_api_key=$('key').value;if(borrar===true)b.borrar_clave=true;const r=await api('/api/ajustes',b);$('key').value='';
-if(r.error)alert(r.error);ref()}
-ref();setInterval(ref,3000);</script></body></html>"""
+async function ciclos(){const r=await api('/api/ciclos',{n:+$('nci').value});if(!r.ok)alert('Ya hay un trabajo en curso');ref()}
+async function guardar(borrar){const b={llm_base_url:$('url').value,llm_model:$('mod').value,ollama_model:$('oll').value,stt_model:$('stt').value,whisper_model:$('wsp').value,permitir_sin_aislamiento:$('sin').checked};
+if($('key').value)b.llm_api_key=$('key').value;if($('gh').value)b.github_token=$('gh').value;if(borrar==='clave')b.borrar_clave=true;if(borrar==='github')b.borrar_github=true;
+const r=await api('/api/ajustes',b);$('key').value='';$('gh').value='';if(r.error)alert(r.error);ref(true)}
+async function ref(llenar){const s=await api('/api/estado');if(s.error)return;
+$('esc').textContent='Nivel '+s.escuela.nivel+' · resueltos '+s.escuela.resueltos+'/'+s.escuela.total;
+const a=s.aprendizaje;$('apr').textContent='Ciclo '+a.ciclo+' · repos: '+(Object.entries(a.repos).map(([k,v])=>k+' '+v).join(', ')||'ninguno')+' · lecciones: '+a.lecciones;$('lec').textContent=a.recientes.join('\n')||'—';
+if(llenar||!$('url').dataset.l){$('url').dataset.l=1;$('url').value=s.ajustes.llm_base_url;$('mod').value=s.ajustes.llm_model;$('oll').value=s.ajustes.ollama_model;$('stt').value=s.ajustes.stt_model;$('wsp').value=s.ajustes.whisper_model;$('sin').checked=s.ajustes.permitir_sin_aislamiento;$('key').placeholder=s.ajustes.tiene_clave?'(guardada; vacío = no cambiar)':'(sin clave)';$('gh').placeholder=s.ajustes.tiene_github?'(guardado)':'(opcional)'}
+$('datos').textContent='Datos en: '+s.datos;const av=[];if(!s.modelo)av.push('Falta configurar un modelo (pestaña Ajustes).');
+if(s.sin_ejecucion)av.push('Ejecución de código desactivada: instala bubblewrap (sudo apt install bubblewrap).');$('aviso').hidden=!av.length;$('aviso').textContent=av.join(' ');
+const j=s.job;ocupado=j.estado==='ejecutando';$('bt').disabled=ocupado;$('pensando').textContent=ocupado&&j.nombre==='chat'?'Pensando… '+(s.pasos.slice(-1)[0]||''):'';
+const txt=typeof j.resultado==='string'?j.resultado:JSON.stringify(j.resultado,null,1);
+if(j.nombre==='escuela'&&j.estado!=='libre')$('resesc').textContent=ocupado?'Practicando… (puede tardar)':txt;
+if(j.nombre==='aprendizaje'&&j.estado!=='libre')$('resapr').textContent=ocupado?'Estudiando repositorios… (puede tardar)':txt;
+const id=j.nombre+(j.fin||j.inicio);if(!ocupado&&j.estado!=='libre'&&j.nombre==='chat'&&vistoJob!==id){vistoJob=id;await convs(conv);if(conv)cargar()}
+if(ocupado&&j.nombre==='chat')vistoJob=null}
+convs().then(()=>ir('chat'));setInterval(()=>{if(ocupado||tab==='chat')ref()},2500);
+</script></body></html>"""

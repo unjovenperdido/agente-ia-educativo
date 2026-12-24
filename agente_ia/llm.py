@@ -22,6 +22,16 @@ def _headers(cfg: Config) -> dict:
     return h
 
 
+def _a_ollama(m: dict) -> dict:
+    """Ollama no usa content=[{type:image_url}]: separa el texto y pasa las imágenes en base64 en `images`."""
+    c = m.get("content")
+    if not isinstance(c, list):
+        return dict(m)
+    texto = " ".join(p.get("text", "") for p in c if p.get("type") == "text")
+    imgs = [p["image_url"]["url"].split(",", 1)[-1] for p in c if p.get("type") == "image_url"]
+    return {"role": m["role"], "content": texto, "images": imgs}
+
+
 def chat(cfg: Config, messages: list[dict], max_tokens: int = 700) -> str | None:
     """Conversación con historial (system/user/assistant). None si no hay modelo o falla."""
     if not available(cfg):
@@ -34,7 +44,7 @@ def chat(cfg: Config, messages: list[dict], max_tokens: int = 700) -> str | None
             with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
                 text = json.load(r)["choices"][0]["message"]["content"]
         else:
-            msgs = [dict(m) for m in messages]
+            msgs = [_a_ollama(m) for m in messages]
             if cfg.ollama_model.startswith("qwen3") and msgs[-1]["role"] == "user":
                 msgs[-1]["content"] += " /no_think"
             body = {"model": cfg.ollama_model, "messages": msgs, "stream": False,

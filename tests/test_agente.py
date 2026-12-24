@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -1038,6 +1039,185 @@ class TestRazonamientoOpenJarvis(unittest.TestCase):
     def test_pensar_no_tiene_efectos(self):
         import asistente
         self.assertEqual(asistente.t_pensar(None, None, pensamiento="plan"), "plan")
+
+
+class TestPanelCompleto(TestAppLocal):
+    """Hereda el montaje del servidor local y prueba lo nuevo: chat guardado, documentos, subidas, memoria, exportación."""
+
+    def post(self, ruta, obj):
+        return self.req("POST", ruta, json.dumps(obj).encode())
+
+    def esperar_job(self):
+        for _ in range(100):
+            _, b = self.req("GET", "/api/estado")
+            if json.loads(b)["job"]["estado"] != "ejecutando":
+                return json.loads(b)["job"]
+            time.sleep(0.1)
+        self.fail("el trabajo no terminó")
+
+    def test_chat_se_guarda_con_pasos_y_se_exporta(self):
+        self.st.ajustes = {"llm_base_url": "https://api.example.com/v1", "llm_model": "m"}
+        guion = iter(['{"herramienta":"pensar","args":{"pensamiento":"plan"}}', '{"respuesta":"Hola, listo."}',
+                      '{"respuesta":"Sigo aquí."}'])
+        with mock.patch("asistente.chat", side_effect=lambda *a, **k: next(guion)), \
+             mock.patch("razonamiento.chat", return_value="[]"):
+            code, body = self.post("/api/chat", {"texto": "Hola, ¿puedes ayudarme con una tarea?"})
+            conv = json.loads(body)["conv"]
+            self.assertEqual(self.esperar_job()["estado"], "listo")
+            self.post("/api/chat", {"conv": conv, "texto": "¿sigues ahí?"})
+            self.esperar_job()
+        _, b = self.req("GET", f"/api/conversacion?id={conv}")
+        ms = json.loads(b)
+        self.assertEqual([m["rol"] for m in ms], ["user", "assistant", "user", "assistant"])
+        self.assertTrue(any("pensar" in p for p in ms[1]["pasos"]))
+        _, md = self.req("GET", f"/api/exportar?id={conv}")
+        self.assertIn(b"Hola, listo.", md)
+        _, b = self.req("GET", "/api/conversaciones")
+        self.assertEqual(json.loads(b)[0]["n"], 4)
+        self.post("/api/conversacion/borrar", {"id": conv})
+        self.assertEqual(json.loads(self.req("GET", "/api/conversaciones")[1]), [])
+
+    def test_documentos_subir_buscar_y_borrar(self):
+        import base64
+        txt = ("La contraseña del wifi de la oficina es colibri2026. " * 3).encode()
+        code, b = self.post("/api/doc", {"nombre": "../../notas.txt", "b64": base64.b64encode(txt).decode()})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(b)["nombre"], "notas.txt")                 # sin carpetas ni ..
+        db = DB(self.st.cfg().db_path)
+        import documentos
+        self.assertIn("colibri2026", documentos.buscar(db, "contraseña wifi oficina")[0]["texto"])
+        self.assertEqual(self.post("/api/doc", {"nombre": "x.exe", "b64": base64.b64encode(b"MZ").decode()})[0], 400)
+        self.assertEqual(self.post("/api/doc", {"nombre": "a.txt", "b64": "###"})[0], 400)
+        self.post("/api/doc/borrar", {"id": json.loads(b)["id"]})
+        self.assertEqual(documentos.buscar(db, "contraseña wifi oficina"), [])
+
+    def test_subida_de_media_valida_tipo_y_ruta(self):
+        import base64
+        ok, b = self.post("/api/subir", {"nombre": "../foto.png", "b64": base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()})
+        self.assertEqual(json.loads(b)["ruta"], "subidos/foto.png")
+        self.assertEqual(self.post("/api/subir", {"nombre": "virus.sh", "b64": base64.b64encode(b"x").decode()})[0], 400)
+        import asistente
+        self.assertTrue((asistente.workspace(self.st.cfg()) / "subidos" / "foto.png").is_file())
+
+    def test_memoria_se_ve_y_se_borra(self):
+        db = DB(self.st.cfg().db_path)
+        import asistente
+        asistente.guardar_hechos(db, ["Vive en Matamoros", "Prefiere respuestas cortas"])
+        self.assertEqual(json.loads(self.req("GET", "/api/memoria")[1]), ["Vive en Matamoros", "Prefiere respuestas cortas"])
+        self.post("/api/memoria/borrar", {"i": 0})
+        self.assertEqual(json.loads(self.req("GET", "/api/memoria")[1]), ["Prefiere respuestas cortas"])
+        self.post("/api/memoria/borrar", {"todo": True})
+        self.assertEqual(json.loads(self.req("GET", "/api/memoria")[1]), [])
+
+    def test_ciclos_exigen_aislamiento_y_longitud_negativa_se_rechaza(self):
+        self.post("/api/ciclos", {"n": 1})
+        j = self.esperar_job()
+        self.assertIn("bubblewrap", json.dumps(j["resultado"]))
+        c = self.http.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("POST", "/api/tarea", body=b"", headers={"Host": f"127.0.0.1:{self.port}", "X-Token": self.st.token, "Content-Length": "-5"})
+        self.assertEqual(c.getresponse().status, 413)
+
+
+class TestMultimodal(unittest.TestCase):
+    def test_tipos_de_imagen_por_firma_no_por_extension(self):
+        import multimodal
+        self.assertEqual(multimodal.tipo_imagen(b"\x89PNG\r\n\x1a\n...."), "image/png")
+        self.assertEqual(multimodal.tipo_imagen(b"\xff\xd8\xff\xe0"), "image/jpeg")
+        self.assertIsNone(multimodal.tipo_imagen(b"#!/bin/sh\nrm -rf /"))
+
+    def test_ver_imagen_envia_la_imagen_y_rechaza_lo_que_no_es(self):
+        import multimodal
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            cfg.ollama_model = "falso"
+            img = Path(tmp) / "a.png"
+            img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 20)
+            vistos = []
+            with mock.patch("multimodal.chat", side_effect=lambda c, m, max_tokens=0: vistos.append(m) or "Un cuadro"):
+                self.assertEqual(multimodal.ver_imagen(cfg, img, "¿qué es?"), "Un cuadro")
+            partes = vistos[0][0]["content"]
+            self.assertTrue(partes[1]["image_url"]["url"].startswith("data:image/png;base64,"))
+            falso = Path(tmp) / "b.png"
+            falso.write_text("no soy una imagen")
+            with self.assertRaises(ValueError):
+                multimodal.ver_imagen(cfg, falso)
+
+    def test_ollama_recibe_las_imagenes_en_su_formato(self):
+        from llm import _a_ollama
+        m = _a_ollama({"role": "user", "content": [{"type": "text", "text": "hola"},
+                                                   {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}}]})
+        self.assertEqual(m, {"role": "user", "content": "hola", "images": ["QUJD"]})
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "sin ffmpeg")
+    def test_video_real_saca_fotogramas_y_avisa_si_falta_transcriptor(self):
+        import multimodal
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            cfg.ollama_model = "falso"
+            v = Path(tmp) / "v.mp4"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=4:s=160x120:r=10",
+                            "-f", "lavfi", "-i", "sine=d=4", "-shortest", str(v)], check=True)
+            vistos = []
+            with mock.patch("multimodal.chat", side_effect=lambda c, m, max_tokens=0: vistos.append(m) or "Patrón de prueba"):
+                out = multimodal.analizar_video(cfg, v, "¿qué se ve?")
+            self.assertEqual(sum(1 for p in vistos[0][0]["content"] if p["type"] == "image_url"), 6)
+            self.assertIn("Patrón de prueba", out)
+            self.assertIn("sin transcripción", out)
+
+    def test_transcribir_por_api_compatible(self):
+        import multimodal
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            cfg.llm_base_url, cfg.stt_model = "https://api.example.com/v1", "whisper-x"
+            wav = Path(tmp) / "a.wav"
+            wav.write_bytes(b"RIFF" + b"0" * 100)
+            cuerpo = {}
+
+            class R:
+                def __enter__(s): return s
+                def __exit__(s, *a): pass
+                def read(s): return b'{"text": "hola mundo"}'
+
+            def abre(req, timeout=0):
+                cuerpo["url"], cuerpo["data"] = req.full_url, req.data
+                return R()
+            with mock.patch("urllib.request.urlopen", side_effect=abre):
+                self.assertEqual(multimodal._api(cfg, wav), "hola mundo")
+            self.assertTrue(cuerpo["url"].endswith("/audio/transcriptions"))
+            self.assertIn(b"whisper-x", cuerpo["data"])
+
+
+class TestDocumentosYConversaciones(unittest.TestCase):
+    def test_trocear_y_formatos(self):
+        import documentos
+        t = documentos.trocear("Palabra. " * 400)
+        self.assertGreater(len(t), 2)
+        self.assertTrue(all(len(x) <= documentos.TROZO + 5 for x in t))
+        with self.assertRaises(ValueError):
+            documentos.extraer_texto("a.bin", b"\x00\x01\x02")
+        with self.assertRaises(ValueError):
+            documentos.extraer_texto("a.txt", b"x" * (documentos.MAX_BYTES + 1))
+
+    @unittest.skipUnless(__import__("shutil").which("pdftotext"), "sin pdftotext")
+    def test_pdf_si_hay_pdftotext(self):
+        import documentos
+        pdf = (b"%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+               b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+               b"4 0 obj<</Length 44>>stream\nBT /F1 12 Tf 20 50 Td (Hola desde un PDF) Tj ET\nendstream endobj\n"
+               b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n")
+        self.assertIn("Hola desde un PDF", documentos.extraer_texto("a.pdf", pdf))
+
+    def test_herramienta_busca_en_documentos_del_usuario(self):
+        import asistente
+        import documentos
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            documentos.agregar(db, "plan.md", "El plan de viaje: salimos el 5 de enero a Monterrey.".encode())
+            self.assertIn("Monterrey", asistente.t_buscar_documentos(cfg, db, consulta="¿a dónde viajamos en enero?"))
+            self.assertIn("nada", asistente.t_buscar_documentos(cfg, db, consulta="criptomonedas"))
+            self.assertIn("buscar_documentos", asistente.sistema(db, "x"))
 
 
 class TestDoctor(unittest.TestCase):

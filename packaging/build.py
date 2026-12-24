@@ -49,7 +49,7 @@ def construir_deb(pyz: Path, version: str, destino_dir: Path) -> Path | None:
         shutil.copy2(RAIZ / "packaging/agente-ia.svg", r / "usr/share/icons/hicolor/scalable/apps/agente-ia.svg")
         (r / "DEBIAN/control").write_text(
             f"Package: agente-ia\nVersion: {version}\nSection: utils\nPriority: optional\nArchitecture: all\n"
-            "Depends: python3 (>= 3.11)\nRecommends: bubblewrap, ffmpeg\nMaintainer: agente-ia <noreply@example.invalid>\n"
+            "Depends: python3 (>= 3.11)\nRecommends: bubblewrap, ffmpeg, poppler-utils\nMaintainer: agente-ia <noreply@example.invalid>\n"
             "Description: Agente de IA local y gratuito\n Panel local (solo 127.0.0.1) con asistente de herramientas y escuela de\n"
             " programación. No incluye telemetría. El código generado se ejecuta aislado con bubblewrap.\n")
         for p in r.rglob("*"):                       # permisos limpios y reproducibles
