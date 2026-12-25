@@ -795,3 +795,44 @@ invalid key-value pair, expected key
 2026-12-24 17:10:04,852 INFO Cola: +0 repos nuevos para 'python rich' (pág. 4)
 2026-12-24 17:10:11,358 INFO Dependencias instaladas: 3
 2026-12-24 17:14:04,052 INFO Agente detenido limpiamente en el ciclo 380
+2026-12-25 16:43:00,211 INFO Reencolados tras reinicio: 0
+2026-12-25 16:43:00,212 INFO === Ciclo 381 (modo real) ===
+2026-12-25 16:43:00,855 INFO Cola: +10 repos nuevos para 'python mcp' (pág. 3)
+2026-12-25 16:44:25,918 INFO === Ciclo 382 (modo real) ===
+2026-12-25 16:44:49,702 INFO Dependencias instaladas: 11
+2026-12-25 16:46:33,481 INFO === Ciclo 383 (modo real) ===
+2026-12-25 16:48:07,896 INFO === Ciclo 384 (modo real) ===
+2026-12-25 16:50:04,262 INFO === Ciclo 385 (modo real) ===
+2026-12-25 16:50:27,213 INFO Dependencias instaladas: 21
+2026-12-25 16:52:00,196 INFO === Ciclo 386 (modo real) ===
+2026-12-25 16:53:49,436 INFO Dependencias instaladas: 43
+2026-12-25 16:56:12,172 INFO === Ciclo 387 (modo real) ===
+2026-12-25 16:56:58,109 INFO Dependencias instaladas: 12
+2026-12-25 16:58:53,410 INFO === Ciclo 388 (modo real) ===
+2026-12-25 16:59:12,110 INFO Dependencias instaladas: 5
+2026-12-25 17:01:20,481 INFO === Ciclo 389 (modo real) ===
+2026-12-25 17:01:21,443 INFO Cola: +7 repos nuevos para 'python mcp' (pág. 4)
+2026-12-25 17:02:19,251 WARNING Instalación por lotes fallida; una a una: 19 de 20
+2026-12-25 17:03:47,630 INFO === Ciclo 390 (modo real) ===
+2026-12-25 17:04:50,034 INFO Dependencias instaladas: 29
+2026-12-25 17:08:21,875 INFO === Ciclo 391 (modo real) ===
+2026-12-25 17:08:49,514 INFO Dependencias instaladas: 14
+2026-12-25 17:10:20,010 INFO === Ciclo 392 (modo real) ===
+2026-12-25 17:11:10,229 INFO Dependencias instaladas: 27
+2026-12-25 17:13:28,651 INFO === Ciclo 393 (modo real) ===
+2026-12-25 17:13:50,434 INFO Dependencias instaladas: 10
+2026-12-25 17:15:52,480 INFO === Ciclo 394 (modo real) ===
+2026-12-25 17:18:12,527 INFO === Ciclo 395 (modo real) ===
+2026-12-25 17:19:11,852 INFO Dependencias instaladas: 29
+2026-12-25 17:21:53,013 INFO === Ciclo 396 (modo real) ===
+2026-12-25 17:21:53,686 INFO Cola: +10 repos nuevos para 'python mcp' (pág. 5)
+2026-12-25 17:22:13,478 INFO Dependencias instaladas: 23
+2026-12-25 17:24:10,808 INFO === Ciclo 397 (modo real) ===
+2026-12-25 17:24:51,271 WARNING Instalación por lotes fallida; una a una: 17 de 20
+2026-12-25 17:26:43,647 INFO === Ciclo 398 (modo real) ===
+2026-12-25 17:27:27,247 INFO Dependencias instaladas: 16
+2026-12-25 17:29:35,285 INFO === Ciclo 399 (modo real) ===
+2026-12-25 17:31:04,943 INFO Dependencias instaladas: 32
+2026-12-25 17:33:16,715 INFO === Ciclo 400 (modo real) ===
+2026-12-25 17:33:34,430 INFO Dependencias instaladas: 4
+2026-12-25 17:37:42,287 INFO Agente detenido limpiamente en el ciclo 400
