@@ -48,6 +48,15 @@ class DB:
         except sqlite3.OperationalError:
             self.has_fts = False
 
+    def close(self) -> None:
+        try:
+            self.conn.close()
+        except sqlite3.Error:
+            pass
+
+    def __del__(self) -> None:
+        self.close()
+
     # ---- memoria indexada ----
     def index(self, kind: str, ref: str, text: str) -> None:
         if self.has_fts and text.strip():

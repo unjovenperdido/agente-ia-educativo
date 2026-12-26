@@ -31,4 +31,18 @@ const docs = [{ nombre: 'wifi.md', trozos: N.trocear('La contraseña del wifi de
 assert.strictEqual(N.buscarEnDocs(docs, '¿cuál es la contraseña del wifi?')[0].doc, 'wifi.md');
 assert.strictEqual(N.buscarEnDocs(docs, 'criptomonedas').length, 0);
 assert(N.trocear('Palabra. '.repeat(400)).every(t => t.length <= 905));
+// Enrutador
+let e = new N.Enrutador(null, 'simple'); e.registrar('x', 'Error: a'); e.registrar('x', 'Error: a');
+assert.strictEqual(e.elegir(), null, 'sin modelo capaz no hace nada');
+e = new N.Enrutador('grande', 'simple');
+assert.strictEqual(e.elegir(), null);
+e.registrar('wikipedia_buscar', 'Error: timeout'); assert.strictEqual(e.elegir(), null, 'un solo error no basta');
+e.registrar('wikipedia_buscar', 'Error: timeout');
+assert.strictEqual(e.elegir(), 'grande'); assert.strictEqual(e.elegir(), 'grande'); assert.strictEqual(e.elegir(), 'grande');   // hold
+for (let i = 0; i < 5; i++) e.registrar('calculadora', '14');
+assert.strictEqual(e.elegir(), 'grande'); assert.strictEqual(e.elegir(), 'grande');            // el hold aguanta 2 turnos tras el último fallo
+assert.strictEqual(e.elegir(), null, 'progreso limpio: vuelve al eficiente');
+e = new N.Enrutador('grande', 'simple'); e.registrar('', '', { formato: true }); e.registrar('', '', { formato: true });
+assert.strictEqual(e.elegir(), 'grande', 'formato roto dos veces');
+assert.strictEqual(new N.Enrutador('grande', 'compleja').elegir(), 'grande');
 console.log('OK: lógica web');

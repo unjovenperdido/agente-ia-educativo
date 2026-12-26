@@ -38,6 +38,21 @@ def _limits(cfg: Config):
     return apply
 
 
+_UNSHARE_OK: bool | None = None
+
+
+def unshare_disponible() -> bool:
+    """¿Se puede crear un espacio de nombres de red sin ser root? (en Mint/Ubuntu suele ser que sí)."""
+    global _UNSHARE_OK
+    if _UNSHARE_OK is None:
+        try:
+            _UNSHARE_OK = bool(shutil.which("unshare")) and subprocess.run(
+                ["unshare", "-Urn", "true"], capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            _UNSHARE_OK = False
+    return _UNSHARE_OK
+
+
 def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | None = None,
         max_out: int = MAX_OUT) -> RunResult:
     pp = os.pathsep.join(str(p) for p in [cwd, *(extra_pythonpath or [])])
@@ -48,6 +63,11 @@ def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | N
                "--ro-bind-try", "/lib64", "/lib64", "--ro-bind-try", "/bin", "/bin",
                "--bind", str(cwd.parent), str(cwd.parent), "--proc", "/proc", "--dev", "/dev",
                "--unshare-net", "--unshare-pid", "--chdir", str(cwd), *cmd]
+    elif cfg.sin_red and unshare_disponible():
+        # Solo red: el código no puede enviar nada a Internet, pero SÍ ve tus archivos (no es un aislamiento completo).
+        # Se levanta «lo» si existe `ip`, para que las pruebas que usan 127.0.0.1 sigan funcionando.
+        envoltura = ["sh", "-c", 'ip link set lo up 2>/dev/null; exec "$@"', "sh"] if shutil.which("ip") else ["--"]
+        cmd = ["unshare", "-Urn", *envoltura, *cmd]
     t0 = time.time()
     # La salida va a archivos temporales: RLIMIT_FSIZE los acota (50 MB). Con tuberías, un programa que imprime sin
     # parar llenaba la memoria de este proceso antes de que venciera el tiempo.

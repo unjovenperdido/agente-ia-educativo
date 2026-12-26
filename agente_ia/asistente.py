@@ -11,6 +11,7 @@ El modelo responde SIEMPRE con un objeto JSON: {"herramienta": "...", "args": {.
 from __future__ import annotations
 
 import html
+import http.client
 import ipaddress
 import json
 import re
@@ -23,6 +24,7 @@ from pathlib import Path
 from config import Config
 from db import DB
 from enrutador import Enrutador, revisar
+import llm as _llm
 from llm import available, chat
 from memory import recall
 from razonamiento import (GuardaBucles, comprimir, complejidad, envolver_no_confiable, escanear, extraer_hechos,
@@ -67,12 +69,53 @@ def url_segura(url: str) -> str:
     return url
 
 
+def _ip_publica(host: str, puerto: int) -> str:
+    """Resuelve UNA vez, comprueba que todas las direcciones son públicas y devuelve la primera. La conexión usa esa
+    misma dirección: así un DNS que responda distinto la segunda vez («rebinding») no puede colar una IP interna."""
+    infos = socket.getaddrinfo(host, puerto, type=socket.SOCK_STREAM)
+    ips = []
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        if not ip.is_global or ip.is_multicast:
+            raise ValueError("dirección no pública bloqueada")
+        ips.append(str(ip))
+    if not ips:
+        raise ValueError("el nombre no se resolvió")
+    return ips[0]
+
+
+class _HTTPFijo(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.create_connection((_ip_publica(self.host, self.port), self.port), self.timeout)
+
+
+class _HTTPSFijo(http.client.HTTPSConnection):
+    def connect(self):
+        sock = socket.create_connection((_ip_publica(self.host, self.port), self.port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)   # el certificado se valida contra el nombre
+
+
+class _ManejaHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_HTTPFijo, req)
+
+
+class _ManejaHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_HTTPSFijo, req, context=self._context)
+
+
 def _get(url: str, data: bytes | None = None, timeout: int = 20) -> str:
     class NoPrivateRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             url_segura(newurl)
             return super().redirect_request(req, fp, code, msg, headers, newurl)
-    opener = urllib.request.build_opener(NoPrivateRedirect)
+    manejadores: list = [NoPrivateRedirect()]
+    if not urllib.request.getproxies():     # con proxy corporativo es el proxy quien resuelve: no se puede fijar la IP
+        manejadores += [_ManejaHTTP(), _ManejaHTTPS()]
+    opener = urllib.request.build_opener(*manejadores)
     req = urllib.request.Request(url_segura(url), data=data, headers={"User-Agent": UA})
     with opener.open(req, timeout=timeout) as r:
         raw = r.read(WEB_MAX)
@@ -252,16 +295,27 @@ def guardar_hechos(db: DB, hechos: list[str]) -> int:
     return len(nuevos)
 
 
+def ultimo_error() -> str:
+    return _llm.ultimo_error
+
+
 def parse_accion(text: str) -> dict | None:
-    """Primer objeto JSON del texto (tolera ```json y texto alrededor)."""
+    """Primer objeto JSON del texto que parezca una acción o respuesta. Tolera ```json, texto antes y después (también
+    con llaves sueltas en la prosa) y saltos de línea dentro de las cadenas, que los modelos pequeños suelen escribir."""
+    dec = json.JSONDecoder(strict=False)
     i = text.find("{")
-    if i < 0:
-        return None
-    try:
-        obj, _ = json.JSONDecoder().raw_decode(text[i:])
-    except ValueError:
-        return None
-    return obj if isinstance(obj, dict) else None
+    primero = None
+    while i >= 0:
+        try:
+            obj, _ = dec.raw_decode(text[i:])
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict):
+            if "herramienta" in obj or "respuesta" in obj:
+                return obj
+            primero = primero or obj
+        i = text.find("{", i + 1)
+    return primero
 
 
 def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = None,
@@ -298,7 +352,7 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
         texto = (chat(cfg, comprimir(msgs), max_tokens=tokens, modelo=modelo) if modelo
                  else chat(cfg, comprimir(msgs), max_tokens=tokens))
         if texto is None:
-            return {"respuesta": "El modelo no respondió.", "pasos": paso - 1, "herramientas": usadas, "terminado": False,
+            return {"respuesta": "El modelo no respondió" + (f" ({ultimo_error()})" if ultimo_error() else "") + ".", "pasos": paso - 1, "herramientas": usadas, "terminado": False,
                     "modelos": ruta.llamadas}
         accion = parse_accion(texto)
         msgs.append({"role": "assistant", "content": texto})

@@ -4,11 +4,51 @@ from __future__ import annotations
 
 import json
 import re
+import time
+import urllib.error
 import urllib.request
 
 from config import Config
 
-THINK = re.compile(r"<think>.*?</think>", re.S)
+THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S)   # también si el recorte de tokens dejó el bloque sin cerrar
+_dormir = time.sleep                                     # sustituible en pruebas
+ultimo_error = ""                                        # motivo legible del último fallo (para decírselo al usuario)
+REINTENTABLES = (429, 500, 502, 503, 504)
+
+
+def _espera(retry_after: str | None, intento: int, tope: float) -> float:
+    """Segundos a esperar: respeta Retry-After (numérico) y, si no viene, retroceso exponencial 1, 2, 4…"""
+    try:
+        if retry_after is not None:
+            return max(0.0, min(float(retry_after), tope))
+    except ValueError:
+        pass
+    return min(2.0 ** intento, tope)
+
+
+def _post(req: urllib.request.Request, cfg: Config) -> dict:
+    """POST con reintentos ante límites de cupo (429) y fallos temporales del servidor. Los niveles gratuitos limitan
+    por minuto: esperar unos segundos suele bastar y evita perder el turno entero."""
+    global ultimo_error
+    for intento in range(cfg.llm_reintentos + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
+                ultimo_error = ""
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            ultimo_error = {429: "límite de uso del proveedor (429): espera un poco o usa otro modelo",
+                            401: "clave rechazada (401)", 403: "acceso denegado (403)", 404: "URL o modelo no encontrado (404)"
+                            }.get(e.code, f"el servidor respondió {e.code}")
+            if e.code in REINTENTABLES and intento < cfg.llm_reintentos:
+                _dormir(_espera(e.headers.get("Retry-After") if e.headers else None, intento, cfg.llm_espera_max_s))
+                continue
+            raise
+        except urllib.error.URLError as e:
+            ultimo_error = "no se pudo conectar con el modelo"
+            if isinstance(e.reason, TimeoutError) or intento >= cfg.llm_reintentos:
+                raise
+            _dormir(_espera(None, intento, cfg.llm_espera_max_s))
+    raise RuntimeError("inalcanzable")
 
 
 def available(cfg: Config) -> bool:
@@ -42,8 +82,7 @@ def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str |
             body = {"model": modelo or cfg.llm_model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
             req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions",
                                          data=json.dumps(body).encode(), headers=_headers(cfg))
-            with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
-                text = json.load(r)["choices"][0]["message"]["content"]
+            text = _post(req, cfg)["choices"][0]["message"]["content"]
         else:
             msgs = [_a_ollama(m) for m in messages]
             usado = modelo or cfg.ollama_model
@@ -53,10 +92,11 @@ def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str |
                     "options": {"temperature": 0.2, "num_predict": max_tokens}}
             req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
-                text = json.load(r)["message"]["content"]
+            text = _post(req, cfg)["message"]["content"]
         return THINK.sub("", text).strip() or None
-    except Exception:
+    except Exception as e:
+        global ultimo_error
+        ultimo_error = ultimo_error or f"respuesta inesperada del modelo ({type(e).__name__})"
         return None
 
 

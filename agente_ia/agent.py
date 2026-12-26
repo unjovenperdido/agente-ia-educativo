@@ -341,6 +341,7 @@ def main() -> None:
     ap.add_argument("--sleep", type=float, default=None)
     ap.add_argument("--app", action="store_true", help="Abre el panel local (solo 127.0.0.1) y sale al cerrarlo")
     ap.add_argument("--escuela", type=int, metavar="N", help="Practica N ejercicios de programación y sale")
+    ap.add_argument("--sin-red", action="store_true", help="Sin bubblewrap: ejecuta el código ajeno sin acceso a la red (unshare)")
     ap.add_argument("--verificar-modelo", action="store_true", help="Comprueba si el modelo configurado sigue el protocolo JSON del asistente")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
@@ -349,7 +350,7 @@ def main() -> None:
         import app
         app.servir()
         return
-    cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps)
+    cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps, sin_red=a.sin_red)
     if a.home: cfg.base_dir = a.home.expanduser()
     if a.sleep is not None: cfg.cycle_sleep_s = a.sleep
     cfg.ensure_dirs()

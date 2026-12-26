@@ -34,6 +34,7 @@ class Config:
     max_repo_mb: int = 50
     http_retries: int = 4            # Reintentos con espera creciente ante fallos de red/5xx
     max_rate_wait_s: int = 300       # Espera máxima por límite de peticiones (en la nube no conviene más)
+    sin_red: bool = False            # sin bwrap: aislar solo la red con `unshare -Urn` (si el sistema lo permite)
     sin_ejecucion: bool = False      # el panel lo activa si no hay aislamiento: nada de ejecutar código del modelo
     install_deps: bool = False       # Crear un venv por repo e instalar requirements.txt (solo wheels)
 
@@ -63,6 +64,8 @@ class Config:
     llm_fix: bool = True
     max_llm_fixes: int = 1           # por repo: en CPU cada llamada al modelo es lenta
     llm_timeout_s: int = 180
+    llm_reintentos: int = 3          # ante 429/5xx: espera (Retry-After) y reintenta
+    llm_espera_max_s: float = 30.0   # tope de cada espera
     llm_budget_s: int = 1500         # tiempo total máximo en llamadas al modelo por ejecución (acota el coste en CPU)
 
     # --- Aprendizaje y planificación ---

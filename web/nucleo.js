@@ -169,6 +169,40 @@
     return res.sort((a, b) => b.sc - a.sc).slice(0, k);
   }
 
-  const API = { Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs };
+
+  // ---------- Enrutador de dos niveles (idea de NVIDIA NeMo Switchyard, Apache-2.0; ver agente_ia/enrutador.py) ----------
+  const ERROR_RX = /^(error|traceback)|^herramienta desconocida|^formato inválido|\[bloqueado|^bloqueado/i;
+  const PRODUCEN = new Set(['recordar', 'calculadora']);
+  const EXPLORAN = new Set(['wikipedia_buscar', 'wikipedia_leer', 'buscar_documentos']);
+  function Enrutador(capaz, nivel, ventana = 5, umbral = 0.5, hold = 2) {
+    let eventos = [], consec = 0, fmt = 0, espera = 0, enCapaz = !!capaz && nivel === 'compleja';
+    const llamadas = { eficiente: 0, capaz: 0 };
+    this.llamadas = llamadas; this.activo = !!capaz;
+    this.registrar = function (herr, obs, op) {
+      op = op || {};
+      const error = !!op.formato || ERROR_RX.test(String(obs || '').trimStart().slice(0, 200));
+      eventos.push({ herr, error, aviso: !!op.aviso }); if (eventos.length > ventana) eventos.shift();
+      consec = error ? consec + 1 : 0; fmt = op.formato ? fmt + 1 : 0;
+    };
+    this.puntuacion = function () {
+      const n = eventos.length; if (n < 2) return 0;
+      const sev = eventos.filter(e => e.error).length / n;
+      const vueltas = Math.min(1, eventos.filter(e => e.aviso).length / 2);
+      const expl = n >= 3 ? eventos.filter(e => EXPLORAN.has(e.herr)).length / n : 0;
+      const prod = eventos.filter(e => PRODUCEN.has(e.herr) && !e.error).length / n;
+      const limpio = prod > 0 && !eventos.some(e => e.error);
+      return Math.tanh(1.2 * sev + 0.8 * vueltas + 0.4 * expl - (1.5 * prod + (limpio ? 1.2 : 0)));
+    };
+    this.elegir = function () {
+      if (!capaz) { llamadas.eficiente++; return null; }
+      if (consec >= 2 || fmt >= 2) { espera = hold; enCapaz = true; }
+      else if (espera > 0) { espera--; enCapaz = true; }
+      else { const sc = this.puntuacion(); if (sc > umbral) { espera = hold; enCapaz = true; } else if (sc < -umbral && enCapaz) enCapaz = false; }
+      llamadas[enCapaz ? 'capaz' : 'eficiente']++;
+      return enCapaz ? capaz : null;
+    };
+  }
+
+  const API = { Enrutador, Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Nucleo = API;
 })(typeof window !== 'undefined' ? window : globalThis);

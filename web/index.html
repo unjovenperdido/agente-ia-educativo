@@ -32,7 +32,7 @@ li{margin:4px 0}ul{padding-left:18px}.warn{color:#d29922}
 <p class="nota">Tu clave se guarda <b>solo en este navegador</b> (localStorage) y se envía únicamente al servicio que elijas. Usa una clave con límite de gasto o gratuita; no la uses en computadoras ajenas.</p>
 <label>Proveedor</label><select id="sPre"><option value="">Personalizado</option><option value="https://api.groq.com/openai/v1|llama-3.3-70b-versatile">Groq (nivel gratuito)</option><option value="https://openrouter.ai/api/v1|meta-llama/llama-3.3-70b-instruct:free">OpenRouter (modelos :free)</option><option value="https://api.x.ai/v1|grok-4">xAI Grok</option></select>
 <label>URL base (https, compatible con OpenAI)</label><input id="sUrl" placeholder="https://…/v1">
-<label>Modelo</label><input id="sMod"><label>Clave API</label><input id="sKey" type="password" autocomplete="off">
+<label>Modelo</label><input id="sMod"><label>Modelo capaz (opcional): solo se usa si el anterior falla o la tarea es compleja</label><input id="sCap"><label>Clave API</label><input id="sKey" type="password" autocomplete="off">
 <label><input type="checkbox" id="sHechos" style="width:auto"> Aprender hechos sobre mí (1 llamada extra por respuesta)</label>
 <p class="nota">Si da «Failed to fetch», el proveedor puede no permitir llamadas desde el navegador (CORS) o la URL/clave es incorrecta. Prueba con Groq u OpenRouter.</p>
 <div class="fila"><button id="sCer">Cerrar</button><button class="pri" id="sGua">Guardar</button></div></dialog>
@@ -213,7 +213,41 @@ li{margin:4px 0}ul{padding-left:18px}.warn{color:#d29922}
     return res.sort((a, b) => b.sc - a.sc).slice(0, k);
   }
 
-  const API = { Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs };
+
+  // ---------- Enrutador de dos niveles (idea de NVIDIA NeMo Switchyard, Apache-2.0; ver agente_ia/enrutador.py) ----------
+  const ERROR_RX = /^(error|traceback)|^herramienta desconocida|^formato inválido|\[bloqueado|^bloqueado/i;
+  const PRODUCEN = new Set(['recordar', 'calculadora']);
+  const EXPLORAN = new Set(['wikipedia_buscar', 'wikipedia_leer', 'buscar_documentos']);
+  function Enrutador(capaz, nivel, ventana = 5, umbral = 0.5, hold = 2) {
+    let eventos = [], consec = 0, fmt = 0, espera = 0, enCapaz = !!capaz && nivel === 'compleja';
+    const llamadas = { eficiente: 0, capaz: 0 };
+    this.llamadas = llamadas; this.activo = !!capaz;
+    this.registrar = function (herr, obs, op) {
+      op = op || {};
+      const error = !!op.formato || ERROR_RX.test(String(obs || '').trimStart().slice(0, 200));
+      eventos.push({ herr, error, aviso: !!op.aviso }); if (eventos.length > ventana) eventos.shift();
+      consec = error ? consec + 1 : 0; fmt = op.formato ? fmt + 1 : 0;
+    };
+    this.puntuacion = function () {
+      const n = eventos.length; if (n < 2) return 0;
+      const sev = eventos.filter(e => e.error).length / n;
+      const vueltas = Math.min(1, eventos.filter(e => e.aviso).length / 2);
+      const expl = n >= 3 ? eventos.filter(e => EXPLORAN.has(e.herr)).length / n : 0;
+      const prod = eventos.filter(e => PRODUCEN.has(e.herr) && !e.error).length / n;
+      const limpio = prod > 0 && !eventos.some(e => e.error);
+      return Math.tanh(1.2 * sev + 0.8 * vueltas + 0.4 * expl - (1.5 * prod + (limpio ? 1.2 : 0)));
+    };
+    this.elegir = function () {
+      if (!capaz) { llamadas.eficiente++; return null; }
+      if (consec >= 2 || fmt >= 2) { espera = hold; enCapaz = true; }
+      else if (espera > 0) { espera--; enCapaz = true; }
+      else { const sc = this.puntuacion(); if (sc > umbral) { espera = hold; enCapaz = true; } else if (sc < -umbral && enCapaz) enCapaz = false; }
+      llamadas[enCapaz ? 'capaz' : 'eficiente']++;
+      return enCapaz ? capaz : null;
+    };
+  }
+
+  const API = { Enrutador, Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Nucleo = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -226,7 +260,7 @@ const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
-let cfg = Object.assign({url:'', modelo:'', clave:'', hechos:true}, LS.get('cfg', {}));
+let cfg = Object.assign({url:'', modelo:'', capaz:'', clave:'', hechos:true}, LS.get('cfg', {}));
 let hechos = LS.get('hechos', []), docs = LS.get('docs', []), historial = LS.get('hist', []), imagen = null, ocupado = false;
 
 // ---------- UI ----------
@@ -250,15 +284,15 @@ function repintar(){
 }
 
 // ---------- Llamada al modelo ----------
-async function chat(mensajes, maxTokens){
+async function chat(mensajes, maxTokens, modelo){
   if (!/^https:\/\//i.test(cfg.url)) throw new Error('Configura una URL https en Ajustes.');
-  if (!cfg.modelo) throw new Error('Falta el modelo en Ajustes.');
+  if (!(modelo || cfg.modelo)) throw new Error('Falta el modelo en Ajustes.');
   const h = {'Content-Type':'application/json'}; if (cfg.clave) h.Authorization = 'Bearer ' + cfg.clave;
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
   let r;
   try {
     r = await fetch(cfg.url.replace(/\/+$/,'') + '/chat/completions', {method:'POST', headers:h, redirect:'error', signal:ctl.signal,
-      body: JSON.stringify({model:cfg.modelo, messages:mensajes, max_tokens:maxTokens, temperature:0.2})});
+      body: JSON.stringify({model:modelo || cfg.modelo, messages:mensajes, max_tokens:maxTokens, temperature:0.2})});
   } catch(e){
     throw new Error('No se pudo conectar (' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message) + '). Revisa URL/clave o si el proveedor permite CORS.');
   } finally { clearTimeout(to); }
@@ -308,7 +342,8 @@ function hechosRelevantes(q){
 
 // ---------- Bucle ReAct ----------
 async function resolver(tarea, img){
-  const comp = N.complejidad(tarea), guarda = new N.Guarda(), pasos = [];
+  const comp = N.complejidad(tarea), guarda = new N.Guarda(), pasos = [], ruta = new N.Enrutador(cfg.capaz, comp.nivel);
+  let previo = null;
   const rel = hechosRelevantes(tarea);
   const sistema = 'Eres un asistente útil, honesto y breve. Hoy es ' + new Date().toLocaleString('es-MX', {dateStyle:'full'}) + '. Respondes en el idioma del usuario.\n' +
     'PROTOCOLO: en cada turno respondes con UN SOLO objeto JSON y nada más: {"herramienta":"nombre","args":{...}} para usar una herramienta, o {"respuesta":"texto final"} para terminar. Nunca ambas claves.\n' +
@@ -319,21 +354,25 @@ async function resolver(tarea, img){
   msgs.push({role:'user', content: img ? [{type:'text', text:tarea}, {type:'image_url', image_url:{url:img}}] : tarea});
   let invalidos = 0;
   for (let paso = 1; paso <= comp.pasos; paso++){
-    const sal = await chat(msgs, comp.tokens);
+    const mod = ruta.elegir();
+    if (ruta.activo && mod !== previo){ pasos.push('↕ modelo ' + (mod ? 'capaz' : 'eficiente')); previo = mod; }
+    const sal = await chat(msgs, comp.tokens, mod || undefined);
     const acc = N.parseAccion(sal);
     msgs.push({role:'assistant', content:sal});
     if (!acc || (('respuesta' in acc) === ('herramienta' in acc))){
+      ruta.registrar('', '', {formato:true});
       if (++invalidos >= 3) return {respuesta: acc && acc.respuesta ? String(acc.respuesta) : sal.trim().slice(0, 4000) || '(sin respuesta)', pasos};
       msgs.push({role:'user', content:'Formato inválido. Responde con UN solo objeto JSON: {"herramienta":..,"args":{..}} o {"respuesta":".."}.'}); continue;
     }
     if ('respuesta' in acc) return {respuesta:String(acc.respuesta), pasos};
     const nombre = String(acc.herramienta), args = acc.args && typeof acc.args === 'object' ? acc.args : {};
-    if (!Object.prototype.hasOwnProperty.call(HERR, nombre)){ pasos.push('✗ herramienta desconocida: ' + nombre); msgs.push({role:'user', content:'Herramienta desconocida. Disponibles: ' + Object.keys(HERR).join(', ')}); continue; }
+    if (!Object.prototype.hasOwnProperty.call(HERR, nombre)){ pasos.push('✗ herramienta desconocida: ' + nombre); ruta.registrar(nombre, 'Herramienta desconocida'); msgs.push({role:'user', content:'Herramienta desconocida. Disponibles: ' + Object.keys(HERR).join(', ')}); continue; }
     const g = guarda.comprobar(nombre, JSON.stringify(args));
-    if (g.bloqueado){ pasos.push('⛔ bloqueado: ' + g.motivo); msgs.push({role:'user', content:'BLOQUEADO: ' + g.motivo + '. Da tu mejor respuesta final con lo que ya sabes.'}); continue; }
+    if (g.bloqueado){ pasos.push('⛔ bloqueado: ' + g.motivo); ruta.registrar(nombre, 'BLOQUEADO', {aviso:true}); msgs.push({role:'user', content:'BLOQUEADO: ' + g.motivo + '. Da tu mejor respuesta final con lo que ya sabes.'}); continue; }
     let res;
     try { res = await HERR[nombre](args); } catch(e){ res = 'Error: ' + e.message; }
     pasos.push('🔧 ' + nombre + ' ' + JSON.stringify(args).slice(0, 120) + ' → ' + String(res).slice(0, 160));
+    ruta.registrar(nombre, res, {aviso:g.aviso});
     if (EXTERNAS[nombre]) res = N.envolver(String(res), EXTERNAS[nombre]);
     msgs.push({role:'user', content:'Resultado de ' + nombre + ':\n' + String(res).slice(0, 4000) + (g.aviso ? '\n(Aviso: ' + g.motivo + '. Cambia de enfoque.)' : '')});
   }
@@ -379,10 +418,10 @@ $('img').onchange = async e => { const f = e.target.files[0]; e.target.value = '
   try { imagen = await reducir(f); $('bImg').textContent = '🖼️✓'; } catch(x){ burbuja('s', '⚠️ ' + x.message); } };
 $('bNuevo').onclick = () => { historial = []; LS.set('hist', []); repintar(); };
 // ajustes
-$('bSet').onclick = () => { $('sUrl').value = cfg.url; $('sMod').value = cfg.modelo; $('sKey').value = cfg.clave; $('sHechos').checked = cfg.hechos; $('dSet').showModal(); };
+$('bSet').onclick = () => { $('sUrl').value = cfg.url; $('sMod').value = cfg.modelo; $('sCap').value = cfg.capaz; $('sKey').value = cfg.clave; $('sHechos').checked = cfg.hechos; $('dSet').showModal(); };
 $('sPre').onchange = e => { if (e.target.value){ const [u, m] = e.target.value.split('|'); $('sUrl').value = u; $('sMod').value = m; } };
 $('sCer').onclick = () => $('dSet').close();
-$('sGua').onclick = () => { cfg = {url:$('sUrl').value.trim(), modelo:$('sMod').value.trim(), clave:$('sKey').value.trim(), hechos:$('sHechos').checked}; LS.set('cfg', cfg); $('dSet').close(); };
+$('sGua').onclick = () => { cfg = {url:$('sUrl').value.trim(), modelo:$('sMod').value.trim(), capaz:$('sCap').value.trim(), clave:$('sKey').value.trim(), hechos:$('sHechos').checked}; LS.set('cfg', cfg); $('dSet').close(); };
 // memoria
 function pintarMem(){ const l = $('lMem'); l.textContent = ''; if (!hechos.length){ const li = document.createElement('li'); li.textContent = 'Aún no sé nada de ti.'; l.appendChild(li); }
   hechos.forEach((h, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = '✕'; b.onclick = () => { hechos.splice(i, 1); LS.set('hechos', hechos); pintarMem(); };

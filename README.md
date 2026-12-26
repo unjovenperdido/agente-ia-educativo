@@ -86,6 +86,8 @@ aprendido (ejemplos resueltos + lecciones de errores). Un nivel se desbloquea co
 Progreso en `conocimiento/ESCUELA.md`. El código que escribe el modelo corre en la sandbox con límites de tiempo.
 Ojo: el modelo no puede "ver" las pruebas, pero un modelo pequeño aprenderá poco; con uno mejor (API gratuita) se nota más.
 
+> Limitaciones conocidas y sus soluciones gratuitas: [LIMITACIONES.md](LIMITACIONES.md). Simulaciones de fallos: [SIMULACIONES.md](SIMULACIONES.md) (`python3 tests/simulador.py`).
+
 ## Enrutador de modelos (idea de NVIDIA NeMo Switchyard)
 
 Para gastar poco cupo gratuito: un modelo **barato** (`LLM_MODEL`) atiende casi todo y un modelo **capaz** (`LLM_MODEL_CAPAZ`, opcional) entra solo cuando el historial muestra problemas (errores seguidos, vueltas en círculo, formato JSON roto). Las tareas «complejas» empiezan directamente con el capaz. Con `LLM_REVISOR=1` el modelo capaz además revisa **una vez** la respuesta final de las tareas moderadas/complejas (APRUEBO o REHACER con un plan concreto; si el revisor falla, se aprueba). Sin `LLM_MODEL_CAPAZ` todo funciona como antes. En el panel está en Ajustes; en GitHub, como variables `LLM_MODEL_CAPAZ` y `LLM_REVISOR`.

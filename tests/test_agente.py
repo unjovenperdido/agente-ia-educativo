@@ -6,6 +6,9 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
+import socket
+import io
 from pathlib import Path
 from unittest import mock
 from urllib.error import URLError
@@ -1365,6 +1368,74 @@ class TestRevisionCompleta(unittest.TestCase):
 
     def test_config_declara_sin_ejecucion(self):
         self.assertFalse(Config().sin_ejecucion)
+
+
+class TestLimitacionesGratuitas(unittest.TestCase):
+    """Soluciones gratuitas a las limitaciones listadas en LIMITACIONES.md."""
+
+    def test_parse_accion_tolera_basura_alrededor(self):
+        import asistente
+        pa = asistente.parse_accion
+        self.assertEqual(pa('Uso {esto}: ```json\n{"respuesta":"a\nb"}\n```'), {"respuesta": "a\nb"})
+        self.assertEqual(pa('{"x":1} luego {"herramienta":"pensar","args":{}}')["herramienta"], "pensar")
+        self.assertIsNone(pa("nada"))
+
+    def test_think_sin_cerrar_se_descarta(self):
+        import llm
+        self.assertEqual(llm.THINK.sub("", 'hola <think>pienso {"respuesta":"x"} sigo'), "hola ")
+
+    def test_reintentos_respetan_retry_after_y_dan_motivo(self):
+        import llm
+        esperas = []
+        c = Config(); c.llm_base_url, c.llm_model = "http://x/v1", "m"; c.ollama_model = None
+        resp = [urllib.error.HTTPError("u", 429, "x", {"Retry-After": "7"}, None),
+                urllib.error.HTTPError("u", 503, "x", {}, None), io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')]
+
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def falso(req, timeout=0):
+            r = resp.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return R(r.getvalue())
+        with mock.patch.object(llm.urllib.request, "urlopen", falso), mock.patch.object(llm, "_dormir", esperas.append):
+            self.assertEqual(llm.chat(c, [{"role": "user", "content": "hola"}]), "ok")
+        self.assertEqual(esperas, [7.0, 2.0 ** 1])                 # Retry-After, luego retroceso exponencial
+        err = urllib.error.HTTPError("u", 401, "x", {}, None)
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=err):
+            self.assertIsNone(llm.chat(c, [{"role": "user", "content": "hola"}]))
+        self.assertIn("401", llm.ultimo_error)
+
+    def test_dns_fijado_revalida_en_la_conexion(self):
+        import asistente
+        respuestas = iter(["93.184.216.34", "127.0.0.1"])
+        falso = lambda host, *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (next(respuestas), 80))]
+        with mock.patch.object(socket, "getaddrinfo", falso), mock.patch("urllib.request.getproxies", return_value={}):
+            with self.assertRaises(Exception) as cm:
+                asistente._get("http://rebind.example/")
+        self.assertIn("no pública", str(getattr(cm.exception, "reason", cm.exception)))
+
+    def test_sin_red_corta_internet_pero_deja_correr_el_codigo(self):
+        import sandbox
+        if not sandbox.unshare_disponible():
+            self.skipTest("unshare sin privilegios no disponible")
+        c = Config(); c.sin_red = True; c.sandbox_timeout_s = 10
+        with tempfile.TemporaryDirectory() as d:
+            ok = sandbox.run([sys.executable, "-c", "print(2+2)"], Path(d), c)
+            self.assertEqual(ok.stdout.strip(), "4")
+            red = sandbox.run([sys.executable, "-c", "import socket;socket.create_connection(('1.1.1.1',80),2)"], Path(d), c)
+            self.assertNotEqual(red.returncode, 0)
+
+    def test_simulador_completo(self):
+        import subprocess
+        r = subprocess.run([sys.executable, str(Path(__file__).parent / "simulador.py")], capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_script_de_clave_android_existe_y_es_ejecutable(self):
+        f = Path(__file__).resolve().parent.parent / "android" / "crear_clave_firma.sh"
+        self.assertTrue(f.is_file() and os.access(f, os.X_OK))
 
 
 class TestDoctor(unittest.TestCase):
