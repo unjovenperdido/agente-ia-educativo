@@ -836,3 +836,43 @@ invalid key-value pair, expected key
 2026-12-25 17:33:16,715 INFO === Ciclo 400 (modo real) ===
 2026-12-25 17:33:34,430 INFO Dependencias instaladas: 4
 2026-12-25 17:37:42,287 INFO Agente detenido limpiamente en el ciclo 400
+2026-12-26 15:43:50,209 INFO Reencolados tras reinicio: 0
+2026-12-26 15:43:50,209 INFO === Ciclo 401 (modo real) ===
+2026-12-26 15:44:30,098 INFO Dependencias instaladas: 20
+2026-12-26 15:45:35,874 INFO === Ciclo 402 (modo real) ===
+2026-12-26 15:45:46,589 INFO Dependencias instaladas: 13
+2026-12-26 15:46:53,348 INFO === Ciclo 403 (modo real) ===
+2026-12-26 15:47:45,379 INFO === Ciclo 404 (modo real) ===
+2026-12-26 15:47:54,354 INFO Dependencias instaladas: 15
+2026-12-26 15:49:06,972 INFO === Ciclo 405 (modo real) ===
+2026-12-26 15:51:47,555 INFO Dependencias instaladas: 52
+2026-12-26 15:53:20,518 INFO === Ciclo 406 (modo real) ===
+2026-12-26 15:53:21,107 INFO Cola: +9 repos nuevos para 'python mcp' (pág. 6)
+2026-12-26 15:53:35,287 INFO Dependencias instaladas: 6
+2026-12-26 15:54:42,529 INFO === Ciclo 407 (modo real) ===
+2026-12-26 15:54:57,763 INFO Dependencias instaladas: 13
+2026-12-26 15:56:03,107 INFO === Ciclo 408 (modo real) ===
+2026-12-26 15:56:56,376 INFO === Ciclo 409 (modo real) ===
+2026-12-26 15:57:29,721 INFO Dependencias instaladas: 19
+2026-12-26 15:58:30,186 INFO === Ciclo 410 (modo real) ===
+2026-12-26 16:01:13,680 INFO === Ciclo 411 (modo real) ===
+2026-12-26 16:01:25,609 INFO Dependencias instaladas: 15
+2026-12-26 16:02:22,962 INFO === Ciclo 412 (modo real) ===
+2026-12-26 16:03:03,490 INFO Dependencias instaladas: 33
+2026-12-26 16:04:03,406 INFO === Ciclo 413 (modo real) ===
+2026-12-26 16:04:15,422 WARNING Instalación por lotes fallida; una a una: 3 de 4
+2026-12-26 16:05:19,573 INFO === Ciclo 414 (modo real) ===
+2026-12-26 16:05:42,846 INFO Dependencias instaladas: 19
+2026-12-26 16:06:53,774 INFO === Ciclo 415 (modo real) ===
+2026-12-26 16:06:54,624 INFO Cola: +10 repos nuevos para 'python mcp' (pág. 7)
+2026-12-26 16:07:17,428 INFO Dependencias instaladas: 11
+2026-12-26 16:08:17,130 INFO === Ciclo 416 (modo real) ===
+2026-12-26 16:08:53,602 INFO Dependencias instaladas: 14
+2026-12-26 16:10:09,488 INFO === Ciclo 417 (modo real) ===
+2026-12-26 16:10:23,144 INFO Dependencias instaladas: 11
+2026-12-26 16:11:24,394 INFO === Ciclo 418 (modo real) ===
+2026-12-26 16:11:57,692 WARNING Instalación por lotes fallida; una a una: 25 de 26
+2026-12-26 16:13:10,600 INFO === Ciclo 419 (modo real) ===
+2026-12-26 16:13:26,497 INFO Dependencias instaladas: 7
+2026-12-26 16:14:44,004 INFO === Ciclo 420 (modo real) ===
+2026-12-26 16:16:58,101 INFO Agente detenido limpiamente en el ciclo 420
