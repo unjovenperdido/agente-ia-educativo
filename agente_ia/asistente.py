@@ -323,8 +323,8 @@ def resolver(cfg: Config, db: DB, tarea: str, log=None, max_pasos: int | None = 
     """Bucle ReAct con las piezas de OpenJarvis: complejidad→presupuesto, guarda de bucles, observaciones no confiables
     delimitadas/escaneadas, compresión de contexto y memoria de hechos. Devuelve {respuesta, pasos, herramientas, terminado}."""
     if not available(cfg):
-        return {"respuesta": "No hay modelo configurado (OLLAMA_MODEL o LLM_BASE_URL). Ejecuta --doctor.",
-                "pasos": 0, "herramientas": [], "terminado": False}
+        from basico import responder      # import tardío: basico usa herramientas de este módulo
+        return responder(cfg, db, tarea)   # sin modelo: reglas + herramientas + tus propios datos (no razona)
     _, nivel, pasos_nivel, tokens = complejidad(tarea)
     limite = max_pasos or pasos_nivel
     previo = recall(db, tarea, 3)

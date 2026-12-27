@@ -86,6 +86,7 @@ aprendido (ejemplos resueltos + lecciones de errores). Un nivel se desbloquea co
 Progreso en `conocimiento/ESCUELA.md`. El código que escribe el modelo corre en la sandbox con límites de tiempo.
 Ojo: el modelo no puede "ver" las pruebas, pero un modelo pequeño aprenderá poco; con uno mejor (API gratuita) se nota más.
 
+> **¿Sin APIs?** Lee [CEREBRO.md](CEREBRO.md): cómo «piensa» la IA, qué funciona sin modelo y cómo correr uno local gratis.
 > Limitaciones conocidas y sus soluciones gratuitas: [LIMITACIONES.md](LIMITACIONES.md). Simulaciones de fallos: [SIMULACIONES.md](SIMULACIONES.md) (`python3 tests/simulador.py`).
 
 ## Enrutador de modelos (idea de NVIDIA NeMo Switchyard)
