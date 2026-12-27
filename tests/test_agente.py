@@ -769,7 +769,8 @@ class TestAsistente(unittest.TestCase):
             cfg = make_cfg(tmp)
             cfg.ollama_model = cfg.llm_base_url = None
             r = asistente.resolver(cfg, DB(cfg.db_path), "hola")
-            self.assertFalse(r["terminado"])
+            self.assertEqual(r["modo"], "sin_modelo")                  # no finge razonar: lo dice y explica cómo activar un modelo
+            self.assertIn("modo sin modelo", r["respuesta"])
 
     def test_parse_y_html(self):
         import asistente
