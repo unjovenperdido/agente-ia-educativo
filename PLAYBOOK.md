@@ -2,31 +2,31 @@
 
 Resumen automático: el agente prioriza estrategias con pruebas reales, repite las que mejor funcionan y explora temas nuevos según su rendimiento.
 
-Generado: 2026-12-26 16:15 UTC · Ciclo 419 · Repos estudiados: 413
+Generado: 2026-12-27 17:02 UTC · Ciclo 439 · Repos estudiados: 433
 
 ## Reglas que se repiten (errores y correcciones)
-- **complejidad** (238 veces): Función con complejidad ciclomática 102: difícil de probar y mantener.
-- **seguridad_codigo** (142 veces): bandit encontró 1 problema(s) de severidad alta: 1020 problemas (alta 1, media 15, baja 1004); reglas: B101 ×1000, B108 ×14, B105 ×2
+- **complejidad** (256 veces): Función con complejidad ciclomática 102: difícil de probar y mantener.
+- **seguridad_codigo** (150 veces): bandit encontró 1 problema(s) de severidad alta: 1020 problemas (alta 1, media 15, baja 1004); reglas: B101 ×1000, B108 ×14, B105 ×2
 - **desconocido** (90 veces): Fallo no clasificado; revisar la salida guardada en el historial de experimentos.
 - **correccion** (90 veces): Se creó un stub para 'aiohttp' y se reintentó: resultado fail.
-- **dependencias** (76 veces): Falta el módulo 'PIL'. El repo requiere instalar dependencias (requirements.txt/pyproject). Sin red no se instalan: se probó con un stub.
-- **importacion** (52 veces): Un import falló: la versión de la librería no coincide con la que el repo espera.
+- **dependencias** (77 veces): Falta el módulo 'PIL'. El repo requiere instalar dependencias (requirements.txt/pyproject). Sin red no se instalan: se probó con un stub.
+- **importacion** (54 veces): Un import falló: la versión de la librería no coincide con la que el repo espera.
 - **pruebas** (33 veces): Una prueba falló: el comportamiento no coincide con lo esperado (bug o versión distinta).
 - **sin_pruebas** (26 veces): El ejecutor no encontró pruebas: el repo usa otra estructura o framework de pruebas.
+- **sintaxis** (6 veces): Error de sintaxis: posible versión de Python distinta a la que espera el repo.
 - **timeout** (5 veces): Superó 20.01s: probablemente un bucle infinito, espera de entrada del usuario o proceso demasiado lento.
-- **sintaxis** (4 veces): Error de sintaxis: posible versión de Python distinta a la que espera el repo.
 
 ## Estrategias de prueba (éxitos/intentos, ponderadas por fuerza)
-- `import_smoke`: 303/405 (fuerza 0.7)
-- `compileall`: 122/130 (fuerza 0.3)
-- `pytest`: 17/105 (fuerza 1.0)
-- `unittest`: 2/92 (fuerza 1.0)
-- `import_smoke+stub`: 2/90 (fuerza 0.7)
+- `import_smoke`: 321/425 (fuerza 0.7)
+- `compileall`: 124/133 (fuerza 0.3)
+- `pytest`: 17/106 (fuerza 1.0)
+- `unittest`: 2/93 (fuerza 1.0)
+- `import_smoke+stub`: 2/92 (fuerza 0.7)
 - `pytest+stub`: 0/39 (fuerza 1.0)
-- `unittest+stub`: 0/34 (fuerza 1.0)
+- `unittest+stub`: 0/35 (fuerza 1.0)
 
 ## Temas más productivos
-- python mcp (curiosidad): rendimiento 5.51 por búsqueda (7 búsquedas)
+- python mcp (curiosidad): rendimiento 5.89 por búsqueda (9 búsquedas)
 - python cli tool (semilla): rendimiento 5.12 por búsqueda (8 búsquedas)
 - python sqlalchemy (curiosidad): rendimiento 4.34 por búsqueda (5 búsquedas)
 - python pytest (curiosidad): rendimiento 4.27 por búsqueda (6 búsquedas)
