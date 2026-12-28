@@ -2,11 +2,11 @@
 
 Resumen automático: el agente prioriza estrategias con pruebas reales, repite las que mejor funcionan y explora temas nuevos según su rendimiento.
 
-Generado: 2026-12-27 17:02 UTC · Ciclo 439 · Repos estudiados: 433
+Generado: 2026-12-28 20:44 UTC · Ciclo 459 · Repos estudiados: 453
 
 ## Reglas que se repiten (errores y correcciones)
-- **complejidad** (256 veces): Función con complejidad ciclomática 102: difícil de probar y mantener.
-- **seguridad_codigo** (150 veces): bandit encontró 1 problema(s) de severidad alta: 1020 problemas (alta 1, media 15, baja 1004); reglas: B101 ×1000, B108 ×14, B105 ×2
+- **complejidad** (273 veces): Función con complejidad ciclomática 102: difícil de probar y mantener.
+- **seguridad_codigo** (160 veces): bandit encontró 1 problema(s) de severidad alta: 1020 problemas (alta 1, media 15, baja 1004); reglas: B101 ×1000, B108 ×14, B105 ×2
 - **desconocido** (90 veces): Fallo no clasificado; revisar la salida guardada en el historial de experimentos.
 - **correccion** (90 veces): Se creó un stub para 'aiohttp' y se reintentó: resultado fail.
 - **dependencias** (77 veces): Falta el módulo 'PIL'. El repo requiere instalar dependencias (requirements.txt/pyproject). Sin red no se instalan: se probó con un stub.
@@ -17,8 +17,8 @@ Generado: 2026-12-27 17:02 UTC · Ciclo 439 · Repos estudiados: 433
 - **timeout** (5 veces): Superó 20.01s: probablemente un bucle infinito, espera de entrada del usuario o proceso demasiado lento.
 
 ## Estrategias de prueba (éxitos/intentos, ponderadas por fuerza)
-- `import_smoke`: 321/425 (fuerza 0.7)
-- `compileall`: 124/133 (fuerza 0.3)
+- `import_smoke`: 341/445 (fuerza 0.7)
+- `compileall`: 125/134 (fuerza 0.3)
 - `pytest`: 17/106 (fuerza 1.0)
 - `unittest`: 2/93 (fuerza 1.0)
 - `import_smoke+stub`: 2/92 (fuerza 0.7)
@@ -26,14 +26,14 @@ Generado: 2026-12-27 17:02 UTC · Ciclo 439 · Repos estudiados: 433
 - `unittest+stub`: 0/35 (fuerza 1.0)
 
 ## Temas más productivos
-- python mcp (curiosidad): rendimiento 5.89 por búsqueda (9 búsquedas)
+- python mcp (curiosidad): rendimiento 5.23 por búsqueda (12 búsquedas)
 - python cli tool (semilla): rendimiento 5.12 por búsqueda (8 búsquedas)
 - python sqlalchemy (curiosidad): rendimiento 4.34 por búsqueda (5 búsquedas)
+- python typer (curiosidad): rendimiento 4.32 por búsqueda (3 búsquedas)
 - python pytest (curiosidad): rendimiento 4.27 por búsqueda (6 búsquedas)
-- python click (curiosidad): rendimiento 4.16 por búsqueda (2 búsquedas)
-- python typer (curiosidad): rendimiento 4.11 por búsqueda (2 búsquedas)
 - python selenium (curiosidad): rendimiento 4.08 por búsqueda (5 búsquedas)
 - python mypy (curiosidad): rendimiento 3.99 por búsqueda (3 búsquedas)
+- python utils (curiosidad): rendimiento 3.81 por búsqueda (3 búsquedas)
 
 ## Repos con mejor calidad medida
 - a5chin/python-uv: 100.0/100

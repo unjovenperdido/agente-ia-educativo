@@ -916,3 +916,48 @@ invalid key-value pair, expected key
 2026-12-27 16:59:57,092 INFO === Ciclo 440 (modo real) ===
 2026-12-27 17:00:11,945 INFO Dependencias instaladas: 5
 2026-12-27 17:04:30,074 INFO Agente detenido limpiamente en el ciclo 440
+2026-12-28 20:02:58,269 INFO Reencolados tras reinicio: 0
+2026-12-28 20:02:58,269 INFO === Ciclo 441 (modo real) ===
+2026-12-28 20:03:22,885 INFO Dependencias instaladas: 23
+2026-12-28 20:04:51,405 INFO === Ciclo 442 (modo real) ===
+2026-12-28 20:06:33,436 INFO === Ciclo 443 (modo real) ===
+2026-12-28 20:07:25,649 INFO Dependencias instaladas: 42
+2026-12-28 20:08:40,950 INFO === Ciclo 444 (modo real) ===
+2026-12-28 20:09:34,963 INFO Dependencias instaladas: 14
+2026-12-28 20:11:10,605 INFO === Ciclo 445 (modo real) ===
+2026-12-28 20:11:11,279 INFO Cola: +7 repos nuevos para 'python mcp' (pág. 10)
+2026-12-28 20:12:15,790 INFO Dependencias instaladas: 52
+2026-12-28 20:14:13,543 INFO === Ciclo 446 (modo real) ===
+2026-12-28 20:16:49,756 INFO Dependencias instaladas: 9
+2026-12-28 20:18:24,417 INFO === Ciclo 447 (modo real) ===
+2026-12-28 20:19:15,124 INFO Dependencias instaladas: 9
+2026-12-28 20:20:36,599 INFO === Ciclo 448 (modo real) ===
+2026-12-28 20:22:00,220 INFO Dependencias instaladas: 37
+2026-12-28 20:23:19,017 INFO === Ciclo 449 (modo real) ===
+2026-12-28 20:23:49,084 INFO Dependencias instaladas: 52
+2026-12-28 20:25:08,765 INFO === Ciclo 450 (modo real) ===
+2026-12-28 20:25:25,161 INFO Dependencias instaladas: 9
+2026-12-28 20:28:33,402 INFO === Ciclo 451 (modo real) ===
+2026-12-28 20:28:43,723 INFO Dependencias instaladas: 4
+2026-12-28 20:30:04,313 INFO === Ciclo 452 (modo real) ===
+2026-12-28 20:30:04,948 INFO Cola: +0 repos nuevos para 'python mcp' (pág. 1)
+2026-12-28 20:30:46,951 INFO Dependencias instaladas: 32
+2026-12-28 20:32:46,354 INFO === Ciclo 453 (modo real) ===
+2026-12-28 20:32:47,070 INFO Cola: +0 repos nuevos para 'python mcp' (pág. 2)
+2026-12-28 20:33:55,778 INFO === Ciclo 454 (modo real) ===
+2026-12-28 20:33:56,155 INFO Cola: +1 repos nuevos para 'python click' (pág. 3)
+2026-12-28 20:34:03,147 INFO Dependencias instaladas: 6
+2026-12-28 20:35:21,981 INFO === Ciclo 455 (modo real) ===
+2026-12-28 20:35:22,662 INFO Cola: +9 repos nuevos para 'python typer' (pág. 3)
+2026-12-28 20:35:30,471 INFO Dependencias instaladas: 4
+2026-12-28 20:36:45,307 INFO === Ciclo 456 (modo real) ===
+2026-12-28 20:36:53,911 INFO Dependencias instaladas: 8
+2026-12-28 20:38:13,685 INFO === Ciclo 457 (modo real) ===
+2026-12-28 20:38:36,249 INFO Dependencias instaladas: 21
+2026-12-28 20:39:53,106 INFO === Ciclo 458 (modo real) ===
+2026-12-28 20:40:09,810 INFO Dependencias instaladas: 20
+2026-12-28 20:41:25,087 INFO === Ciclo 459 (modo real) ===
+2026-12-28 20:41:39,373 INFO Dependencias instaladas: 20
+2026-12-28 20:42:58,447 INFO === Ciclo 460 (modo real) ===
+2026-12-28 20:43:31,530 INFO Dependencias instaladas: 12
+2026-12-28 20:46:23,693 INFO Agente detenido limpiamente en el ciclo 460
