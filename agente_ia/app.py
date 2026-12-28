@@ -85,16 +85,9 @@ def guardar_ajustes(a: dict) -> None:
 
 
 def bwrap_funciona() -> bool:
-    if not shutil.which("bwrap"):
-        return False
-    try:
-        r = subprocess.run(["bwrap", "--ro-bind", "/usr", "/usr", "--ro-bind-try", "/lib", "/lib",
-                            "--ro-bind-try", "/lib64", "/lib64", "--ro-bind-try", "/bin", "/bin",
-                            "--unshare-net", "--unshare-pid", "--dev", "/dev", "true"],
-                           capture_output=True, timeout=10)
-        return r.returncode == 0
-    except Exception:
-        return False
+    """Nombre histórico: ¿hay aislamiento VERIFICADO (Landlock o bubblewrap)? Se comprueba ejecutando una prueba real."""
+    from aislamiento import aislamiento_disponible
+    return aislamiento_disponible()
 
 
 def construir_config(ajustes: dict, aislado: bool) -> Config:
@@ -108,7 +101,7 @@ def construir_config(ajustes: dict, aislado: bool) -> Config:
     if ajustes.get("github_token"):
         cfg.github_token = ajustes["github_token"]
     cfg.use_bwrap = aislado
-    cfg.sin_ejecucion = not (aislado or ajustes.get("permitir_sin_aislamiento"))
+    cfg.sin_ejecucion = not aislado          # sin aislamiento verificado no hay opción de «permitirlo»
     cfg.ensure_dirs()
     return cfg
 
@@ -157,8 +150,7 @@ def resumen(st: Estado) -> dict:
             "ajustes": {"llm_base_url": a.get("llm_base_url", ""), "llm_model": a.get("llm_model", ""), "llm_model_capaz": a.get("llm_model_capaz", ""),
                         "ollama_model": a.get("ollama_model", ""), "tiene_clave": bool(a.get("llm_api_key")),
                         "stt_model": a.get("stt_model", ""), "whisper_model": a.get("whisper_model", ""),
-                        "tiene_github": bool(a.get("github_token")),
-                        "permitir_sin_aislamiento": bool(a.get("permitir_sin_aislamiento"))},
+                        "tiene_github": bool(a.get("github_token"))},
             "escuela": {"nivel": escuela.nivel_desbloqueado(p),
                         "resueltos": sum(1 for v in p.values() if v.get("resuelto")), "total": len(EJERCICIOS)},
             "datos": str(cfg.base_dir)}
@@ -182,7 +174,7 @@ def hacer_ciclos(st: Estado, n: int):
     from github_client import GitHubClient
     cfg = st.cfg()
     if not st.aislado:
-        return {"error": "Estudiar repositorios ejecuta código ajeno: instala bubblewrap (sudo apt install bubblewrap)."}
+        return {"error": "Estudiar repositorios ejecuta código ajeno y este equipo no ofrece aislamiento verificado (Landlock o bubblewrap)."}
     cfg.simulate, cfg.execute_untrusted, cfg.install_deps = False, True, False
     log = logging.getLogger("agente")
     db, gh = DB(cfg.db_path), GitHubClient(cfg, log)
@@ -208,7 +200,7 @@ def hacer_escuela(st: Estado, n: int):
     import escuela
     cfg = st.cfg()
     if cfg.sin_ejecucion:
-        return {"error": "Sin aislamiento: instala bubblewrap (sudo apt install bubblewrap) o permítelo en Ajustes."}
+        return {"error": "Sin aislamiento verificado: este equipo no ofrece Landlock (kernel >= 5.13) ni bubblewrap funcionando."}
     return escuela.sesion(cfg, DB(cfg.db_path), max(1, min(n, 15)))
 
 
@@ -359,8 +351,6 @@ def manejador(st: Estado, puerto: int):
                     a.pop("llm_api_key", None)
                 if datos.get("borrar_github"):
                     a.pop("github_token", None)
-                if "permitir_sin_aislamiento" in datos:
-                    a["permitir_sin_aislamiento"] = bool(datos["permitir_sin_aislamiento"])
                 url = a.get("llm_base_url", "")
                 if url and not url_modelo_valida(url):
                     return self._json(400, {"error": "la URL del modelo debe ser https:// (o local)"})
@@ -383,8 +373,8 @@ def servir(abrir: bool = True, puerto: int = 0) -> None:
     srv, st, url = crear_servidor(puerto)
     print(f"Agente IA — panel local (solo tu equipo): {url}\nCtrl+C para salir.", flush=True)
     if not st.aislado:
-        print("Aviso: bubblewrap no disponible: la ejecución de código está desactivada "
-              "(sudo apt install bubblewrap para activarla).", flush=True)
+        print("Aviso: sin aislamiento verificado (Landlock del kernel o bubblewrap): la ejecución de código "
+              "está desactivada.", flush=True)
     if abrir:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
@@ -425,7 +415,7 @@ details{font-size:.85rem;color:var(--mut);margin-top:6px}pre{white-space:pre-wra
 <section id="t-esc" hidden><div class="card"><b>Escuela de programación</b><div id="esc" class="mut"></div>
 <label>Ejercicios a practicar <input id="nej" type="number" min="1" max="15" value="3" style="width:90px"></label>
 <button class="p" style="margin-top:8px" onclick="escuela()">Practicar</button></div><div class="card"><pre id="resesc" class="mut">Aún no hay nada.</pre></div></section>
-<section id="t-apr" hidden><div class="card"><b>Aprendizaje autónomo</b><div class="mut">El agente estudia repositorios públicos de GitHub y prueba su código en una sandbox. Requiere bubblewrap.</div>
+<section id="t-apr" hidden><div class="card"><b>Aprendizaje autónomo</b><div class="mut">El agente estudia repositorios públicos de GitHub y prueba su código en una sandbox. Requiere aislamiento verificado (Landlock o bubblewrap).</div>
 <div id="apr" style="margin:8px 0"></div><div class="fila"><input id="nci" type="number" min="1" max="10" value="2" style="width:90px"><button class="p" onclick="ciclos()">Ejecutar ciclos</button></div></div>
 <div class="card"><b>Lecciones recientes</b><pre id="lec" class="mut"></pre></div><div class="card"><pre id="resapr" class="mut"></pre></div></section>
 <section id="t-aj" hidden><div class="card"><div class="mut">Modelo: Ollama local o una API compatible con OpenAI (nivel gratuito). Las claves se guardan solo en tu equipo, con permisos privados.</div>
@@ -435,7 +425,6 @@ details{font-size:.85rem;color:var(--mut);margin-top:6px}pre{white-space:pre-wra
 <label>Audio — modelo Whisper de la API (opcional) <input id="stt" placeholder="p. ej. el de tu proveedor"></label>
 <label>Audio — archivo de whisper.cpp (opcional) <input id="wsp" placeholder="/ruta/ggml-small.bin"></label>
 <label>Token de GitHub (opcional, sube el límite de peticiones) <input id="gh" type="password" autocomplete="off"></label>
-<label><input id="sin" type="checkbox" style="width:auto"> Permitir ejecutar código sin aislamiento de red (no recomendado)</label>
 <div class="fila" style="margin-top:8px"><button class="p" onclick="guardar()">Guardar</button><button class="s" onclick="guardar('clave')">Borrar clave</button><button class="s" onclick="guardar('github')">Borrar token GitHub</button></div>
 <p class="mut" id="datos"></p></div></section></main>
 <div id="entrada"><div class="fila"><button class="s" title="Adjuntar imagen, audio o video" onclick="document.getElementById('fmed').click()">📎</button>
@@ -479,9 +468,9 @@ const r=await api('/api/ajustes',b);$('key').value='';$('gh').value='';if(r.erro
 async function ref(llenar){const s=await api('/api/estado');if(s.error)return;
 $('esc').textContent='Nivel '+s.escuela.nivel+' · resueltos '+s.escuela.resueltos+'/'+s.escuela.total;
 const a=s.aprendizaje;$('apr').textContent='Ciclo '+a.ciclo+' · repos: '+(Object.entries(a.repos).map(([k,v])=>k+' '+v).join(', ')||'ninguno')+' · lecciones: '+a.lecciones;$('lec').textContent=a.recientes.join('\n')||'—';
-if(llenar||!$('url').dataset.l){$('url').dataset.l=1;$('url').value=s.ajustes.llm_base_url;$('mod').value=s.ajustes.llm_model;$('cap').value=s.ajustes.llm_model_capaz;$('oll').value=s.ajustes.ollama_model;$('stt').value=s.ajustes.stt_model;$('wsp').value=s.ajustes.whisper_model;$('sin').checked=s.ajustes.permitir_sin_aislamiento;$('key').placeholder=s.ajustes.tiene_clave?'(guardada; vacío = no cambiar)':'(sin clave)';$('gh').placeholder=s.ajustes.tiene_github?'(guardado)':'(opcional)'}
+if(llenar||!$('url').dataset.l){$('url').dataset.l=1;$('url').value=s.ajustes.llm_base_url;$('mod').value=s.ajustes.llm_model;$('cap').value=s.ajustes.llm_model_capaz;$('oll').value=s.ajustes.ollama_model;$('stt').value=s.ajustes.stt_model;$('wsp').value=s.ajustes.whisper_model;$('key').placeholder=s.ajustes.tiene_clave?'(guardada; vacío = no cambiar)':'(sin clave)';$('gh').placeholder=s.ajustes.tiene_github?'(guardado)':'(opcional)'}
 $('datos').textContent='Datos en: '+s.datos;const av=[];if(!s.modelo)av.push('Falta configurar un modelo (pestaña Ajustes).');
-if(s.sin_ejecucion)av.push('Ejecución de código desactivada: instala bubblewrap (sudo apt install bubblewrap).');$('aviso').hidden=!av.length;$('aviso').textContent=av.join(' ');
+if(s.sin_ejecucion)av.push('Ejecución de código desactivada: no hay aislamiento verificado (kernel con Landlock o bubblewrap).');$('aviso').hidden=!av.length;$('aviso').textContent=av.join(' ');
 const j=s.job;ocupado=j.estado==='ejecutando';$('bt').disabled=ocupado;$('pensando').textContent=ocupado&&j.nombre==='chat'?'Pensando… '+(s.pasos.slice(-1)[0]||''):'';
 const txt=typeof j.resultado==='string'?j.resultado:JSON.stringify(j.resultado,null,1);
 if(j.nombre==='escuela'&&j.estado!=='libre')$('resesc').textContent=ocupado?'Practicando… (puede tardar)':txt;

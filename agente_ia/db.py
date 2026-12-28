@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS skills(            -- habilidades aprendidas y reutil
 CREATE TABLE IF NOT EXISTS metrics(           -- eficiencia por ciclo (idea de OpenJarvis: coste como métrica de primer nivel)
     cycle INTEGER PRIMARY KEY, seconds REAL, sandbox_seconds REAL, disk_mb REAL,
     repos_done INTEGER, api_calls INTEGER);
+CREATE TABLE IF NOT EXISTS memoria_meta(      -- uso de cada recuerdo (clave = rowid de memory_fts): base del olvido
+    rid INTEGER PRIMARY KEY, creado REAL, ultimo_uso REAL, usos INTEGER DEFAULT 0, fijado INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_repos_status_score ON repos(status, score DESC);
 """
 
@@ -61,7 +63,15 @@ class DB:
     def index(self, kind: str, ref: str, text: str) -> None:
         if self.has_fts and text.strip():
             with self.conn:
-                self.conn.execute("INSERT INTO memory_fts(kind,ref,text) VALUES(?,?,?)", (kind, ref, text[:4000]))
+                cur = self.conn.execute("INSERT INTO memory_fts(kind,ref,text) VALUES(?,?,?)", (kind, ref, text[:4000]))
+                self.conn.execute("INSERT OR IGNORE INTO memoria_meta(rid,creado,usos) VALUES(?,?,0)", (cur.lastrowid, time.time()))
+
+    def tocar(self, rids: list[int]) -> None:
+        """Marca recuerdos como usados (alimenta el olvido: lo que se consulta se conserva)."""
+        if rids:
+            with self.conn:
+                self.conn.executemany("UPDATE memoria_meta SET usos=usos+1, ultimo_uso=? WHERE rid=?",
+                                      [(time.time(), r) for r in rids])
 
     # ---- temas ----
     def add_topic(self, name: str, origin: str) -> bool:
