@@ -34,11 +34,16 @@ class Config:
     max_repo_mb: int = 50
     http_retries: int = 4            # Reintentos con espera creciente ante fallos de red/5xx
     max_rate_wait_s: int = 300       # Espera máxima por límite de peticiones (en la nube no conviene más)
-    sin_red: bool = False            # sin bwrap: aislar solo la red con `unshare -Urn` (si el sistema lo permite)
+    sin_red: bool = True             # el código ajeno NO tiene red (ni Internet, ni 127.0.0.1, ni LAN); False = permitirla
     sin_ejecucion: bool = False      # el panel lo activa si no hay aislamiento: nada de ejecutar código del modelo
     install_deps: bool = False       # Crear un venv por repo e instalar requirements.txt (solo wheels)
 
     # --- Almacenamiento ---
+    mantenimiento_cada: int = 25      # cada cuántos ciclos el agente «duerme»: consolida y olvida (0 = nunca)
+    escuela_cada: int = 40            # cada cuántos ciclos practica en la Escuela (si hay modelo; 0 = nunca)
+    olvido_vida_media_dias: float = 30.0   # sin usarse, el valor de un recuerdo se divide por 2 cada tanto
+    olvido_umbral: float = 0.25       # por debajo de este valor se olvida
+    olvido_max_recuerdos: int = 5000  # tope de recuerdos propios; al pasarlo se olvidan los de menor valor
     max_disk_mb: int = 1024          # Presupuesto total de disco del agente
 
     # --- Bucle ---

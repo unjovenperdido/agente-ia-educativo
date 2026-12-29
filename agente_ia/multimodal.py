@@ -86,7 +86,8 @@ def _whisper_cpp(cfg: Config, wav: Path) -> str | None:
     exe = shutil.which("whisper-cli") or shutil.which("whisper-cpp")
     if not (exe and cfg.whisper_model and Path(cfg.whisper_model).is_file()):
         return None
-    r = sandbox_run([exe, "-m", str(cfg.whisper_model), "-f", wav.name, "-nt", "-np"], wav.parent, cfg, max_out=200_000)
+    r = sandbox_run([exe, "-m", str(cfg.whisper_model), "-f", wav.name, "-nt", "-np"], wav.parent, cfg, max_out=200_000,
+                    leer=[Path(cfg.whisper_model)])
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 

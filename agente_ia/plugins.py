@@ -22,6 +22,7 @@ from collections import Counter
 from pathlib import Path
 
 from config import Config
+from aislamiento import SinAislamiento
 from sandbox import run as sandbox_run
 
 BIG = 30_000_000  # los informes JSON pueden ser grandes: no se truncan como la salida normal
@@ -156,7 +157,11 @@ def run_tools(cfg: Config, root: Path, log, tools: list[Tool] | None = None) -> 
             continue
         prefix, extra = launch
         with tempfile.TemporaryDirectory(dir=cfg.sandbox_dir) as neutral:   # carpeta neutra y vacía
-            res = sandbox_run(prefix + tool.cmd(target), Path(neutral), scfg, extra, max_out=BIG)
+            try:
+                res = sandbox_run(prefix + tool.cmd(target), Path(neutral), scfg, extra, max_out=BIG, leer=[root.resolve()])
+            except SinAislamiento as e:
+                out[tool.name] = {"error": str(e)}
+                continue
         if res.timed_out:
             out[tool.name] = {"error": f"superó {cfg.static_timeout_s}s"}
         elif len(res.stdout) >= BIG:     # el sandbox conserva solo el final: un JSON cortado daría cifras falsas

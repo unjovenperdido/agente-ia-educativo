@@ -36,7 +36,8 @@ from skills import apply_skills, record_stub_win, retire_skill_file
 from topics import derive_topics, pick_topic, reward_for, seed
 from github_client import GitHubClient
 from journal import write_cycle, write_repo_note
-from sandbox import run as sandbox_run
+from aislamiento import MENSAJE
+from sandbox import aislamiento as sandbox_aislamiento, run as sandbox_run
 from scoring import passes_hard_filters, score_repo
 
 SMOKE = r'''
@@ -228,7 +229,11 @@ def study_repo(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int, repo) -> 
                 db.add_lesson(cycle, name, "seguridad_codigo", f"bandit encontró {r['alertas']['alta']} problema(s) de severidad alta: {r['resumen']}")
             if tname == "radon" and r["alertas"].get("max_complejidad", 0) >= 20:
                 db.add_lesson(cycle, name, "complejidad", f"Función con complejidad ciclomática {r['alertas']['max_complejidad']}: difícil de probar y mantener.")
-        if cfg.simulate or cfg.execute_untrusted:
+        if (cfg.simulate or cfg.execute_untrusted) and not sandbox_aislamiento(cfg):
+            experiments = []
+            log.warning(MENSAJE)
+            db.add_lesson(cycle, name, "seguridad", "Ejecución omitida: no hay aislamiento verificado (Landlock o bubblewrap).")
+        elif cfg.simulate or cfg.execute_untrusted:
             experiments = trial_and_error(cfg, db, log, cycle, name, dest)
         else:
             experiments = []
@@ -317,7 +322,7 @@ def doctor(cfg: Config) -> list[tuple[str, bool, str]]:
         ("pytest", importlib.util.find_spec("pytest") is not None, "opcional: más estrategias de prueba"),
         ("Pillow", importlib.util.find_spec("PIL") is not None, "etapa 2: imágenes (pip install pillow)"),
         ("ffmpeg", bool(shutil.which("ffmpeg")), "etapa 3: video (sudo apt install ffmpeg)"),
-        ("bubblewrap", bool(shutil.which("bwrap")), "aislamiento extra para ejecutar código ajeno"),
+        ("aislamiento verificado", bool(sandbox_aislamiento(cfg)), "sin esto NO se ejecuta código ajeno (Landlock del kernel o bubblewrap)"),
         *[(f"plugin {t.name}", t.available(), t.what + ("" if t.available() else f" (pip install {t.name})")) for t in TOOLS],
         ("Ollama local", reachable("http://127.0.0.1:11434/api/tags"), "opcional: LLM gratis (ollama.com)"),
         ("Servidor LLM OpenAI-compatible", bool(cfg.llm_base_url) and reachable(cfg.llm_base_url.rstrip("/") + "/models"),
@@ -341,7 +346,10 @@ def main() -> None:
     ap.add_argument("--sleep", type=float, default=None)
     ap.add_argument("--app", action="store_true", help="Abre el panel local (solo 127.0.0.1) y sale al cerrarlo")
     ap.add_argument("--escuela", type=int, metavar="N", help="Practica N ejercicios de programación y sale")
-    ap.add_argument("--sin-red", action="store_true", help="Sin bubblewrap: ejecuta el código ajeno sin acceso a la red (unshare)")
+    ap.add_argument("--mantenimiento", action="store_true", help="Ejecuta una vez el ciclo de sueño (consolidar y olvidar) y sale")
+    ap.add_argument("--bwrap", action="store_true", help="(obsoleto) el aislamiento se elige solo: Landlock, y bubblewrap si no hay Landlock")
+    ap.add_argument("--sin-red", action="store_true", help="(por defecto) el código ajeno corre sin red")
+    ap.add_argument("--con-red", action="store_true", help="Permite red al código ajeno (no recomendado)")
     ap.add_argument("--verificar-modelo", action="store_true", help="Comprueba si el modelo configurado sigue el protocolo JSON del asistente")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
@@ -350,7 +358,8 @@ def main() -> None:
         import app
         app.servir()
         return
-    cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps, sin_red=a.sin_red)
+    cfg = Config(simulate=not a.real, execute_untrusted=a.execute_untrusted, install_deps=a.install_deps, sin_red=not a.con_red,
+                 use_bwrap=bool(a.bwrap))
     if a.home: cfg.base_dir = a.home.expanduser()
     if a.sleep is not None: cfg.cycle_sleep_s = a.sleep
     cfg.ensure_dirs()
@@ -382,6 +391,10 @@ def main() -> None:
         asistente.guardar(cfg, a.tarea, r)
         print(r["respuesta"])
         return
+    if a.mantenimiento:
+        import mantenimiento
+        print(mantenimiento.resumen(mantenimiento.ejecutar(cfg, DB(cfg.db_path))))
+        return
     if a.ask:
         print(ask(cfg, DB(cfg.db_path), a.ask))
         return
@@ -406,6 +419,24 @@ def main() -> None:
             log.exception("Error inesperado en el ciclo; el agente continúa")
         db.kv_set("cycle", cycle)  # checkpoint al final de cada ciclo
         done += 1
+        if cfg.mantenimiento_cada and cycle % cfg.mantenimiento_cada == 0:
+            try:
+                import mantenimiento
+                log.info(mantenimiento.resumen(mantenimiento.ejecutar(cfg, db)))
+            except Exception:
+                log.exception("Falló el mantenimiento; continúa")
+        if cfg.escuela_cada and cycle % cfg.escuela_cada == 0 and not cfg.simulate:
+            try:
+                import escuela
+                from llm import available
+                if available(cfg):
+                    log.info("Escuela: %s", escuela.sesion(cfg, db, 2, log))
+            except Exception:
+                log.exception("Falló la sesión de Escuela; continúa")
+        if (cfg.base_dir / "PAUSA").exists():           # `touch PAUSA` pausa el aprendizaje sin detener el servicio
+            log.info("Pausado (existe el archivo PAUSA)")
+            while (cfg.base_dir / "PAUSA").exists() and not stop["flag"]:
+                time.sleep(1)
         for _ in range(int(cfg.cycle_sleep_s * 10)):  # espera interrumpible
             if stop["flag"]: break
             time.sleep(0.1)

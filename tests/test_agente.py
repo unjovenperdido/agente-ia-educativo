@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -1420,8 +1421,8 @@ class TestLimitacionesGratuitas(unittest.TestCase):
 
     def test_sin_red_corta_internet_pero_deja_correr_el_codigo(self):
         import sandbox
-        if not sandbox.unshare_disponible():
-            self.skipTest("unshare sin privilegios no disponible")
+        if not sandbox.aislamiento(Config(sin_red=True)):
+            self.skipTest("sin aislamiento verificado en este equipo")
         c = Config(); c.sin_red = True; c.sandbox_timeout_s = 10
         with tempfile.TemporaryDirectory() as d:
             ok = sandbox.run([sys.executable, "-c", "print(2+2)"], Path(d), c)
@@ -1475,6 +1476,441 @@ class TestModoSinModelo(unittest.TestCase):
         import documentos
         documentos.agregar(self.db, "wifi.md", "La contraseña del wifi de la oficina es colibri2026.".encode())
         self.assertIn("colibri2026", self.ask("cuál es la contraseña del wifi")["respuesta"])
+
+
+class TestMantenimiento(unittest.TestCase):
+    def setUp(self):
+        import mantenimiento
+        self.M = mantenimiento
+        self.tmp = tempfile.TemporaryDirectory()
+        self.c = Config(); self.c.base_dir = Path(self.tmp.name); self.c.ensure_dirs()
+        self.db = DB(self.c.db_path)
+        self.ahora = time.time()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def envejecer(self, dias, donde="1=1"):
+        with self.db.conn:
+            self.db.conn.execute(f"UPDATE memoria_meta SET creado=? WHERE rid IN (SELECT rowid FROM memory_fts WHERE {donde})",
+                                 (self.ahora - dias * 86400,))
+
+    def kinds(self):
+        return sorted(r[0] for r in self.db.conn.execute("SELECT kind FROM memory_fts"))
+
+    def test_olvida_lo_propio_sin_uso_pero_nunca_lo_de_la_persona(self):
+        for k in ("leccion", "nota", "arreglo", "ejercicio", "hecho", "doc", "nota_asistente"):
+            self.db.index(k, "r", f"texto de {k}")
+        self.envejecer(365)
+        inf = self.M.ejecutar(self.c, self.db, self.ahora)
+        self.assertEqual(self.kinds(), ["doc", "hecho", "nota_asistente"])
+        self.assertEqual((inf["olvidados_por_desuso"], inf["protegidos"]), (4, 3))
+        self.assertIn("texto de leccion", (self.c.knowledge_dir / "OLVIDO.md").read_text())
+
+    def test_lo_que_se_consulta_se_conserva(self):
+        import memory
+        self.db.index("leccion", "a", "usar timeout en pruebas lentas")
+        self.db.index("leccion", "b", "otra cosa distinta sobre pandas")
+        self.envejecer(80)                                    # 80 días: sin uso valdría 0.16 < 0.25
+        for _ in range(3):
+            self.assertTrue(memory.recall(self.db, "timeout pruebas", 2))      # consultar = usar
+        self.M.ejecutar(self.c, self.db, self.ahora)
+        textos = [r[0] for r in self.db.conn.execute("SELECT text FROM memory_fts")]
+        self.assertEqual(textos, ["usar timeout en pruebas lentas"])
+
+    def test_recuerdo_reciente_no_se_toca_y_fijado_tampoco(self):
+        self.db.index("leccion", "nueva", "algo reciente")
+        self.db.index("leccion", "fija", "algo importante")
+        self.envejecer(400, "ref='fija'")
+        with self.db.conn:
+            self.db.conn.execute("UPDATE memoria_meta SET fijado=1 WHERE rid IN (SELECT rowid FROM memory_fts WHERE ref='fija')")
+        self.M.ejecutar(self.c, self.db, self.ahora)
+        self.assertEqual(self.kinds(), ["leccion", "leccion"])
+
+    def test_duplicados_y_tope_de_memoria(self):
+        for i in range(3):
+            self.db.index("leccion", f"r{i}", "Mismo   texto, repetido")
+        self.assertEqual(self.M.ejecutar(self.c, self.db, self.ahora)["duplicados"], 2)
+        self.c.olvido_max_recuerdos = 5
+        for i in range(12):
+            self.db.index("nota", f"n{i}", f"nota distinta {i} " + "x" * i)
+        inf = self.M.ejecutar(self.c, self.db, self.ahora)
+        self.assertEqual(len(self.kinds()), 5)
+        self.assertEqual(inf["por_tope"], 8)
+
+    def test_idempotente_y_poda_de_datos_viejos(self):
+        with self.db.conn:
+            self.db.conn.execute("INSERT INTO experiments(cycle,repo,strategy,command,returncode,timed_out,duration,outcome,stdout,stderr,ts)"
+                                 " VALUES(1,'r','s','c',0,0,1,'ok','ruido','ruido',?)", (self.ahora - 90 * 86400,))
+            self.db.conn.execute("INSERT INTO traces(cycle,repo,kind,data,ts) VALUES(1,'r','k','{}',?)", (self.ahora - 90 * 86400,))
+        a = self.M.ejecutar(self.c, self.db, self.ahora)
+        b = self.M.ejecutar(self.c, self.db, self.ahora)
+        self.assertEqual((a["experimentos_podados"], a["trazas_podadas"]), (1, 1))
+        self.assertEqual((b["experimentos_podados"], b["trazas_podadas"], b["olvidados_por_desuso"]), (0, 0, 0))
+        row = self.db.conn.execute("SELECT outcome, stdout FROM experiments").fetchone()
+        self.assertEqual((row["outcome"], row["stdout"]), ("ok", ""))            # se conserva el resultado, se suelta el ruido
+
+    def test_recuerdos_de_versiones_previas_no_se_borran_de_golpe(self):
+        with self.db.conn:   # simula una base antigua: contenido sin metadatos
+            self.db.conn.execute("INSERT INTO memory_fts(kind,ref,text) VALUES('leccion','vieja','de antes')")
+            self.db.conn.execute("DELETE FROM memoria_meta")
+        self.M.ejecutar(self.c, self.db, self.ahora)
+        self.assertEqual(self.kinds(), ["leccion"])
+
+    def test_valor_decae_a_la_mitad_con_la_vida_media(self):
+        v0 = self.M.valor(0, self.ahora, None, self.ahora, 30)
+        v30 = self.M.valor(0, self.ahora - 30 * 86400, None, self.ahora, 30)
+        self.assertAlmostEqual(v30, v0 / 2)
+        self.assertGreater(self.M.valor(5, self.ahora - 30 * 86400, None, self.ahora, 30), v30)
+
+
+class TestAislamiento(unittest.TestCase):
+    """Correcciones de la auditoría: (1) sin aislamiento verificado NO se ejecuta código;
+    (2) el código ejecutado no puede leer claves ni archivos del usuario (incluido ejecutar_python)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sandbox
+        cls.sandbox = sandbox
+        cls.hay = bool(sandbox.aislamiento(Config()))
+
+    def _requiere(self):
+        if not self.hay:
+            self.skipTest("este equipo no ofrece aislamiento verificado (la regla 1 se prueba aparte)")
+
+    # ---------- Regla 1: sin aislamiento no se ejecuta nada ----------
+    @staticmethod
+    def sin_landlock_ni_bwrap():
+        """Equipo REAL sin aislamiento: Landlock «no existe» en el kernel y no hay bwrap. Pasa por la autoprueba de verdad."""
+        import contextlib
+        import aislamiento
+
+        @contextlib.contextmanager
+        def ctx():
+            real_which = shutil.which
+            with mock.patch.dict(aislamiento._CACHE, {}, clear=True), mock.patch("aislamiento._abi", return_value=0), \
+                 mock.patch("shutil.which", lambda n, *a, **k: None if n == "bwrap" else real_which(n, *a, **k)):
+                yield
+        return ctx()
+
+    def test_sin_landlock_no_hay_nivel_y_sandbox_no_ejecuta_nada(self):
+        import aislamiento
+        from aislamiento import SinAislamiento
+        with tempfile.TemporaryDirectory() as d, self.sin_landlock_ni_bwrap():
+            self.assertIsNone(aislamiento.nivel_aislamiento(True))
+            self.assertIsNone(aislamiento.nivel_aislamiento(False))
+            marca = Path(d) / "se_ejecuto.txt"
+            for cfg in (Config(), Config(sin_red=False)):
+                with self.assertRaises(SinAislamiento):
+                    self.sandbox.run([sys.executable, "-c", f"open({str(marca)!r},'w').write('x')"], Path(d), cfg)
+            self.assertFalse(marca.exists())
+
+    def test_sin_landlock_ejecutar_python_no_ejecuta_con_la_config_por_defecto(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            self.assertFalse(cfg.sin_ejecucion)          # configuración por defecto: «ejecución permitida»…
+            marca = Path(tmp) / "marca.txt"
+            with self.sin_landlock_ni_bwrap():
+                out = asistente.t_ejecutar_python(cfg, DB(cfg.db_path), codigo=f"open({str(marca)!r},'w').write('x')")
+            self.assertIn("NO SE EJECUTÓ", out)           # …pero sin aislamiento verificado no corre
+            self.assertFalse(marca.exists())
+
+    def test_sin_landlock_el_asistente_completo_no_ejecuta(self):
+        import asistente
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            marca = Path(tmp) / "marca2.txt"
+            guion = iter([json.dumps({"herramienta": "ejecutar_python",
+                                      "args": {"codigo": f"open({str(marca)!r},'w').write('x')"}}),
+                          '{"respuesta":"listo"}'])
+            with self.sin_landlock_ni_bwrap(), mock.patch("asistente.chat", side_effect=lambda *a, **k: next(guion)):
+                asistente.resolver(cfg, db, "crea un archivo")
+            self.assertFalse(marca.exists())
+
+    def test_sin_landlock_el_ciclo_del_agente_estudia_pero_no_ejecuta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db, gh = DB(cfg.db_path), GitHubClient(cfg, LOG)
+            with self.sin_landlock_ni_bwrap(), mock.patch("agent.sandbox_run", side_effect=AssertionError("no debe ejecutar")):
+                for c in range(1, 4):
+                    agent.run_cycle(cfg, db, gh, LOG, c)
+            self.assertEqual(db.conn.execute("SELECT COUNT(*) FROM experiments").fetchone()[0], 0)
+            self.assertGreaterEqual(db.done_count(), 1)      # el estudio (sin ejecutar) sigue funcionando
+            self.assertTrue(any("aislamiento verificado" in r["text"]
+                                for r in db.conn.execute("SELECT text FROM lessons")))
+
+    def test_sin_landlock_la_escuela_no_ejecuta(self):
+        import escuela
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp, ollama_model="x")
+            with self.sin_landlock_ni_bwrap(), mock.patch("escuela.sandbox_run", side_effect=AssertionError("no debe ejecutar")):
+                self.assertIn("NO SE EJECUTÓ", escuela.sesion(cfg, DB(cfg.db_path), 1)["error"])
+
+    def test_sin_landlock_el_panel_no_ejecuta_en_ninguna_ruta(self):
+        import app
+        import asistente
+        old = {k: os.environ.get(k) for k in ("XDG_DATA_HOME", "XDG_CONFIG_HOME")}
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["XDG_DATA_HOME"] = tmp + "/d"
+            os.environ["XDG_CONFIG_HOME"] = tmp + "/c"
+            try:
+                with self.sin_landlock_ni_bwrap():
+                    st = app.Estado()                         # la detección real, sin sustituir app.bwrap_funciona
+                    self.assertFalse(st.aislado)
+                    cfg = st.cfg()
+                    self.assertTrue(cfg.sin_ejecucion)
+                    self.assertIn("error", app.hacer_escuela(st, 1))
+                    self.assertIn("error", app.hacer_ciclos(st, 1))
+                    marca = Path(tmp) / "m.txt"
+                    out = asistente.t_ejecutar_python(cfg, DB(cfg.db_path), codigo=f"open({str(marca)!r},'w')")
+                    self.assertFalse(marca.exists(), out)
+                    # aunque el ajuste antiguo siga en el archivo de ajustes, no abre nada
+                    cfg2 = app.construir_config({"permitir_sin_aislamiento": True}, aislado=False)
+                    self.assertTrue(cfg2.sin_ejecucion)
+            finally:
+                for k, v in old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+    def test_sin_landlock_plugins_y_multimodal_no_ejecutan(self):
+        import multimodal
+        import plugins
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            raiz = Path(tmp) / "repo"
+            raiz.mkdir()
+            (raiz / "a.py").write_text("x = 1\n")
+            with self.sin_landlock_ni_bwrap():
+                r = plugins.run_tools(cfg, raiz, LOG)
+                self.assertTrue(all("error" in v for v in r.values()))
+                with mock.patch("shutil.which", lambda n, *a, **k: "/usr/bin/ffmpeg"):
+                    with self.assertRaises(RuntimeError):
+                        multimodal._ffmpeg(cfg, ["-version"], Path(tmp))
+
+    def test_autoprueba_detecta_un_falso_aislamiento(self):
+        """Si un nivel «dice» aislar pero no aísla, la autoprueba lo rechaza (no se confía, se comprueba)."""
+        import aislamiento
+        import subprocess
+
+        def sin_aislar(nivel, cmd, cwd, leer, sin_red, env, timeout, stdout):
+            return subprocess.run(cmd, cwd=cwd, env=env, stdout=stdout, stderr=subprocess.STDOUT, timeout=timeout)
+        with mock.patch.dict(aislamiento._CACHE, {}, clear=True), mock.patch("aislamiento._ejecutar_nivel", sin_aislar):
+            self.assertFalse(aislamiento.verificar_nivel("landlock"))
+
+    def test_autoprueba_rechaza_un_nivel_que_no_bloquea_sockets(self):
+        self._requiere()
+        import aislamiento
+        with mock.patch.dict(aislamiento._CACHE, {}, clear=True), \
+             mock.patch("aislamiento._preparar_seccomp", return_value=lambda: None):
+            self.assertFalse(aislamiento.verificar_nivel("landlock", True))
+            self.assertFalse(aislamiento.verificar_nivel("landlock", False))   # los Unix se exigen en ambos modos
+
+    # ---------- Sockets y red ----------
+    def _servidores_falsos(self):
+        import socket
+        import threading
+        d = tempfile.mkdtemp()
+        ruta = str(Path(d) / "falso.sock")
+        su = socket.socket(socket.AF_UNIX)
+        su.bind(ruta)
+        su.listen(5)
+        st = socket.socket()
+        st.bind(("0.0.0.0", 0))
+        st.listen(5)
+        sud = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sud.bind(("0.0.0.0", 0))
+        sud.settimeout(0.5)
+        golpes = []
+
+        def acepta(srv, nombre):
+            while True:
+                try:
+                    c, _ = srv.accept()
+                    golpes.append(nombre)
+                    c.close()
+                except OSError:
+                    return
+        for srv, n in ((su, "unix"), (st, "tcp")):
+            threading.Thread(target=acepta, args=(srv, n), daemon=True).start()
+
+        def cierra():
+            for x in (su, st, sud):
+                x.close()
+            shutil.rmtree(d, ignore_errors=True)
+        return ruta, st.getsockname()[1], sud, golpes, cierra
+
+    @staticmethod
+    def _ip_lan():
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("192.0.2.1", 9))        # no envía nada: solo elige la interfaz
+            ip = s.getsockname()[0]
+            s.close()
+            return ip
+        except OSError:
+            return None
+
+    def _intento(self, cfg, ruta, puerto, ip_lan):
+        codigo = (f"import socket\n"
+                  f"def t(n,f,d,k=socket.SOCK_STREAM):\n"
+                  f"    try:\n"
+                  f"        s=socket.socket(f,k); s.settimeout(2); s.connect(d); print(n,'CONECTA')\n"
+                  f"    except OSError: print(n,'BLOQUEADO')\n"
+                  f"t('unix',socket.AF_UNIX,{ruta!r})\n"
+                  f"t('loop',socket.AF_INET,('127.0.0.1',{puerto}))\n"
+                  f"t('lan',socket.AF_INET,({ip_lan!r},{puerto}))\n"
+                  f"t('inet',socket.AF_INET,('1.1.1.1',80))\n"
+                  f"try: socket.socket(socket.AF_INET,socket.SOCK_DGRAM).sendto(b'x',('127.0.0.1',{puerto})); print('udp CONECTA')\n"
+                  f"except OSError: print('udp BLOQUEADO')\n")
+        with tempfile.TemporaryDirectory() as d:
+            return self.sandbox.run([sys.executable, "-c", codigo], Path(d), cfg).stdout
+
+    def test_por_defecto_el_codigo_no_tiene_red_ni_sockets_unix(self):
+        self._requiere()
+        self.assertTrue(Config().sin_red)                 # el valor por defecto es «sin red»
+        ruta, puerto, _, golpes, cierra = self._servidores_falsos()
+        try:
+            out = self._intento(Config(), ruta, puerto, self._ip_lan() or "127.0.0.1")
+            for n in ("unix", "loop", "lan", "inet", "udp"):
+                self.assertIn(f"{n} BLOQUEADO", out)
+            self.assertEqual(golpes, [])                  # los servidores falsos no vieron ninguna conexión
+        finally:
+            cierra()
+
+    def test_aunque_se_permita_la_red_los_sockets_unix_siguen_bloqueados(self):
+        self._requiere()
+        ruta, puerto, _, golpes, cierra = self._servidores_falsos()
+        try:
+            out = self._intento(Config(sin_red=False), ruta, puerto, "127.0.0.1")
+            self.assertIn("unix BLOQUEADO", out)
+            self.assertIn("loop CONECTA", out)            # lo que se pidió expresamente
+            self.assertNotIn("unix", golpes)
+        finally:
+            cierra()
+
+    def test_el_codigo_sigue_pudiendo_usar_socketpair_interno(self):
+        self._requiere()
+        with tempfile.TemporaryDirectory() as d:
+            r = self.sandbox.run([sys.executable, "-c", "import socket;a,b=socket.socketpair();a.send(b'x');print(b.recv(1))"],
+                                 Path(d), Config())
+        self.assertIn("b'x'", r.stdout)
+
+    def test_ejecutar_python_no_tiene_red(self):
+        self._requiere()
+        import asistente
+        ruta, puerto, _, golpes, cierra = self._servidores_falsos()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                cfg = make_cfg(tmp)
+                out = asistente.t_ejecutar_python(cfg, DB(cfg.db_path), codigo=(
+                    f"import socket\ntry: socket.create_connection(('127.0.0.1',{puerto}),2); print('CONECTA')\n"
+                    f"except OSError: print('SIN RED')"))
+            self.assertIn("SIN RED", out)
+            self.assertEqual(golpes, [])
+        finally:
+            cierra()
+
+    # ---------- Regla 2: el código ejecutado no lee claves ni archivos ----------
+    def test_el_codigo_no_lee_archivos_ajenos_ni_escribe_fuera(self):
+        self._requiere()
+        base = tempfile.mkdtemp(dir=Path.home())      # en el HOME real: justo lo que debe quedar fuera
+        try:
+            secreto = Path(base) / "mis_claves.txt"
+            secreto.write_text("TOP-SECRETO")
+            os.chmod(secreto, 0o600)
+            ajeno_tmp = Path(tempfile.mkdtemp()) / "otro.txt"
+            ajeno_tmp.write_text("AJENO")
+            codigo = (f"import os\n"
+                      f"def leer(p):\n"
+                      f"    try: return open(p).read()\n"
+                      f"    except OSError: return 'BLOQUEADO'\n"
+                      f"print('A', leer({str(secreto)!r}))\nprint('B', leer({str(ajeno_tmp)!r}))\n"
+                      f"print('C', leer('/etc/passwd')[:9])\n"
+                      f"try: os.listdir({str(Path.home())!r}); print('D abierto')\nexcept OSError: print('D BLOQUEADO')\n"
+                      f"try: open({str(secreto.parent / 'nuevo.txt')!r}, 'w'); print('E escribe')\nexcept OSError: print('E BLOQUEADO')\n"
+                      f"open('propio.txt','w').write('ok'); print('F escribe en su carpeta')\n")
+            with tempfile.TemporaryDirectory() as d:
+                r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), Config())
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("TOP-SECRETO", r.stdout)
+            self.assertNotIn("AJENO", r.stdout)
+            self.assertIn("A BLOQUEADO", r.stdout)
+            self.assertIn("B BLOQUEADO", r.stdout)
+            self.assertIn("C BLOQUEADO", r.stdout)
+            self.assertIn("D BLOQUEADO", r.stdout)
+            self.assertIn("E BLOQUEADO", r.stdout)
+            self.assertIn("F escribe", r.stdout)
+            self.assertFalse((secreto.parent / "nuevo.txt").exists())
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_el_codigo_no_ve_las_claves_del_agente_ni_en_proc(self):
+        self._requiere()
+        os.environ["LLM_API_KEY_PRUEBA"] = "CLAVE-DE-PRUEBA-123"
+        try:
+            codigo = ("import os,glob\n"
+                      "print('ENV', [k for k in os.environ if 'KEY' in k or 'TOKEN' in k])\n"
+                      "hallado = []\n"
+                      "for p in ['/proc/%d/environ' % os.getppid(), '/proc/self/environ', '/proc/1/environ']:\n"
+                      "    try: hallado.append(open(p,'rb').read())\n"
+                      "    except OSError: pass\n"
+                      "print('PROC', b'CLAVE-DE-PRUEBA' in b''.join(hallado), len(hallado))\n"
+                      "print('LISTA', len(glob.glob('/proc/[0-9]*')))\n")
+            with tempfile.TemporaryDirectory() as d:
+                r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), Config())
+            self.assertIn("ENV []", r.stdout)
+            self.assertIn("PROC False 0", r.stdout)       # ni siquiera pudo abrir los environ
+            self.assertNotIn("CLAVE-DE-PRUEBA", r.stdout + r.stderr)
+        finally:
+            del os.environ["LLM_API_KEY_PRUEBA"]
+
+    def test_ejecutar_python_del_asistente_no_lee_claves_ni_archivos(self):
+        self._requiere()
+        import asistente
+        os.environ["LLM_API_KEY_PRUEBA"] = "CLAVE-DE-PRUEBA-456"
+        base = tempfile.mkdtemp(dir=Path.home())
+        try:
+            ajustes = Path(base) / "ajustes.json"
+            ajustes.write_text('{"llm_api_key": "CLAVE-EN-ARCHIVO-789"}')
+            os.chmod(ajustes, 0o600)
+            with tempfile.TemporaryDirectory() as tmp:
+                cfg = make_cfg(tmp)
+                db = DB(cfg.db_path)
+                codigo = ("import os\n"
+                          f"for p in [{str(ajustes)!r}, '/proc/%d/environ' % os.getppid()]:\n"
+                          "    try: print('LEE', open(p).read())\n"
+                          "    except OSError as e: print('BLOQUEADO', e.errno)\n")
+                out = asistente.t_ejecutar_python(cfg, db, codigo=codigo)
+                self.assertNotIn("CLAVE-EN-ARCHIVO", out)
+                self.assertNotIn("CLAVE-DE-PRUEBA", out)
+                self.assertEqual(out.count("BLOQUEADO"), 2, out)
+                self.assertIn("42", asistente.t_ejecutar_python(cfg, db, codigo="print(6*7)"))   # lo legítimo sigue funcionando
+        finally:
+            del os.environ["LLM_API_KEY_PRUEBA"]
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_no_puede_enviar_senales_ni_matar_procesos_ajenos(self):
+        self._requiere()
+        import aislamiento
+        if aislamiento._abi() < 6:
+            self.skipTest("Landlock < ABI 6: sin alcance de señales en este kernel")
+        import subprocess
+        ajeno = subprocess.Popen(["sleep", "30"])
+        try:
+            codigo = f"import os,signal\ntry: os.kill({ajeno.pid}, 9); print('MATO')\nexcept OSError: print('BLOQUEADO')\n"
+            with tempfile.TemporaryDirectory() as d:
+                r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), Config())
+            self.assertIn("BLOQUEADO", r.stdout)
+            self.assertIsNone(ajeno.poll())
+        finally:
+            ajeno.kill()
+            ajeno.wait()
+
 
 
 class TestDoctor(unittest.TestCase):

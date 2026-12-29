@@ -17,6 +17,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pytest pillow ruff bandit radon vulture
+      - name: Aislamiento del sandbox (autoprueba)
+        run: |
+          uname -r
+          python agente_ia/agent.py --doctor | grep -i aislamiento || true
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "agente_ia")
+          import aislamiento
+          nivel = aislamiento.nivel_aislamiento(True)
+          print("nivel verificado:", nivel, "| landlock ABI:", aislamiento._abi())
+          sys.exit(0 if nivel else 1)
+          PY
       - run: python -m unittest discover -s tests -v
       - name: Simulación de 6 ciclos
         run: python agente_ia/agent.py --simulate --cycles 6 --sleep 0 --home "$RUNNER_TEMP/sim"

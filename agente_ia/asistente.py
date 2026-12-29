@@ -29,6 +29,7 @@ from llm import available, chat
 from memory import recall
 from razonamiento import (GuardaBucles, comprimir, complejidad, envolver_no_confiable, escanear, extraer_hechos,
                           tiempo_actual)
+from aislamiento import MENSAJE, SinAislamiento
 from sandbox import run as sandbox_run
 import documentos
 import multimodal
@@ -182,8 +183,12 @@ def t_ejecutar_python(cfg, db, codigo: str = "", **_) -> str:
     base = workspace(cfg)
     script = base / "_tarea.py"
     script.write_text(str(codigo))
-    res = sandbox_run(["python3", "-I", str(script.name)], base, cfg)
-    script.unlink(missing_ok=True)
+    try:
+        res = sandbox_run(["python3", "-I", str(script.name)], base, cfg)
+    except SinAislamiento:
+        return "ERROR: " + MENSAJE      # sin aislamiento verificado NO se ejecuta (ni siquiera «por ser solo Python»)
+    finally:
+        script.unlink(missing_ok=True)
     if res.timed_out:
         return f"TIEMPO AGOTADO ({cfg.sandbox_timeout_s}s)"
     return f"código de salida {res.returncode}\n{res.stdout}\n{res.stderr}".strip()[:OBS_MAX]

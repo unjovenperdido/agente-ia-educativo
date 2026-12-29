@@ -15,7 +15,8 @@ from curriculo import EJERCICIOS
 from db import DB
 from llm import available, chat
 from memory import recall
-from sandbox import run as sandbox_run
+from aislamiento import MENSAJE
+from sandbox import aislamiento, run as sandbox_run
 
 INTENTOS = 3
 MAX_SESIONES = 3              # veces que se reintenta un ejercicio no resuelto (entre ejecuciones)
@@ -135,6 +136,8 @@ def sesion(cfg: Config, db: DB, max_ejercicios: int = 5, log=None) -> dict:
     """Practica hasta max_ejercicios ejercicios pendientes. Devuelve un resumen y escribe ESCUELA.md."""
     if not available(cfg):
         return {"error": "No hay modelo configurado (OLLAMA_MODEL o LLM_BASE_URL)."}
+    if not aislamiento(cfg):
+        return {"error": MENSAJE}
     p = progreso(db)
     hechos = []
     for _ in range(max_ejercicios):

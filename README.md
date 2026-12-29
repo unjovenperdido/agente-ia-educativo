@@ -118,13 +118,13 @@ Descarga de **Releases**: `agente-ia_<versión>_all.deb` (o `agente-ia.pyz`, un 
 ```
 sha256sum -c SHA256SUMS --ignore-missing      # comprueba que la descarga no está alterada
 sudo apt install ./agente-ia_0.1.0_all.deb     # Linux Mint / Ubuntu / Debian (Python ≥ 3.11)
-sudo apt install bubblewrap                    # recomendado: aísla el código que ejecuta el modelo (sin red)
 agente-ia                                      # o búscalo como "Agente IA" en el menú
 ```
 Abre un panel en tu navegador **solo accesible desde tu equipo** (127.0.0.1, con token aleatorio por arranque).
 Sin telemetría. Tus datos y ajustes quedan en `~/.local/share/agente-ia` y `~/.config/agente-ia/ajustes.json` (0600).
-Seguridad honesta: sin `bubblewrap` la ejecución de código está desactivada; con él se ejecuta sin red y con límites,
-pero no es un aislamiento perfecto. El .deb no está firmado: verifica la suma SHA256 contra la página del release.
+Seguridad honesta: el código del modelo solo se ejecuta si el equipo ofrece un aislamiento que el propio programa
+comprueba (Landlock del kernel Linux ≥ 5.13, o bubblewrap); si no, la ejecución queda desactivada. Con aislamiento solo
+ve las carpetas del sistema y su carpeta de trabajo, pero no es un aislamiento perfecto. El .deb no está firmado: verifica la suma SHA256 contra la página del release.
 Para generarlo tú mismo: `python3 packaging/build.py 0.1.0`.
 
 ## App Android

@@ -25,13 +25,13 @@ def recall(db: DB, query: str, k: int = 5, exclude_ref: str | None = None, kind:
     if not terms:
         return []
     match = " OR ".join(f'"{t}"' for t in terms)
-    sql = ("SELECT kind, ref, snippet(memory_fts, 2, '[', ']', '…', 24) AS s FROM memory_fts "
+    sql = ("SELECT rowid AS rid, kind, ref, snippet(memory_fts, 2, '[', ']', '…', 24) AS s FROM memory_fts "
            "WHERE memory_fts MATCH ?" + (" AND kind = ?" if kind else "") + " ORDER BY bm25(memory_fts) LIMIT ?")
     args = (match, kind, k + 5) if kind else (match, k + 5)
     rows = db.conn.execute(sql, args).fetchall()
-    out = [{"kind": r["kind"], "ref": r["ref"], "snippet": r["s"].replace("\n", " ")}
-           for r in rows if r["ref"] != exclude_ref]
-    return out[:k]
+    filas = [r for r in rows if r["ref"] != exclude_ref][:k]
+    db.tocar([r["rid"] for r in filas])
+    return [{"kind": r["kind"], "ref": r["ref"], "snippet": r["s"].replace("\n", " ")} for r in filas]
 
 
 def ask(cfg: Config, db: DB, question: str, k: int = 5) -> str:

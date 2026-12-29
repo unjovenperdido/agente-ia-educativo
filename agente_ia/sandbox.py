@@ -1,12 +1,14 @@
-"""Ejecución acotada: tiempo, memoria, tamaño de archivos, entorno mínimo y grupo de procesos.
+"""Ejecución acotada Y aislada: tiempo, memoria, tamaño de archivos, entorno mínimo, grupo de procesos y,
+sobre todo, confinamiento del sistema de archivos (ver aislamiento.py).
 
-IMPORTANTE: esto reduce riesgos pero NO es un aislamiento total. Para código realmente
-desconocido usa además una VM, Docker (--network none) o bubblewrap (use_bwrap=True).
+Regla: SIN aislamiento verificado NO se ejecuta nada (se lanza SinAislamiento). El código ejecutado solo ve las
+carpetas del sistema y de Python (lectura) y su carpeta de trabajo (lectura/escritura): no ve tu HOME, ni /tmp,
+ni /proc (donde viven las claves del agente), ni puede escribir fuera de su carpeta.
+No sustituye a una VM para código hostil.
 """
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import subprocess
 import tempfile
@@ -14,6 +16,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from aislamiento import (SinAislamiento, MENSAJE, _preparar_landlock, _preparar_seccomp, comando_bwrap,  # noqa: F401
+                         nivel_aislamiento)
 from config import Config
 
 MAX_OUT = 4000
@@ -38,42 +42,44 @@ def _limits(cfg: Config):
     return apply
 
 
-_UNSHARE_OK: bool | None = None
-
-
-def unshare_disponible() -> bool:
-    """¿Se puede crear un espacio de nombres de red sin ser root? (en Mint/Ubuntu suele ser que sí)."""
-    global _UNSHARE_OK
-    if _UNSHARE_OK is None:
-        try:
-            _UNSHARE_OK = bool(shutil.which("unshare")) and subprocess.run(
-                ["unshare", "-Urn", "true"], capture_output=True, timeout=10).returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            _UNSHARE_OK = False
-    return _UNSHARE_OK
+def aislamiento(cfg: Config) -> str | None:
+    """Nivel de aislamiento verificado disponible (para decidir antes de preparar un ciclo)."""
+    return nivel_aislamiento(bool(cfg.sin_red))
 
 
 def run(cmd: list[str], cwd: Path, cfg: Config, extra_pythonpath: list[Path] | None = None,
-        max_out: int = MAX_OUT) -> RunResult:
+        max_out: int = MAX_OUT, leer: list[Path] | None = None) -> RunResult:
+    """Ejecuta `cmd` aislado. `leer`: carpetas/archivos adicionales de SOLO lectura (p. ej. el repo analizado).
+    Lanza SinAislamiento si el equipo no puede aislar: nunca ejecuta «a pelo»."""
+    cwd = Path(cwd).resolve()
+    nivel = aislamiento(cfg)
+    if nivel is None:
+        raise SinAislamiento(MENSAJE)
+    ro = [Path(p) for p in (*(extra_pythonpath or []), *(leer or []))]
     pp = os.pathsep.join(str(p) for p in [cwd, *(extra_pythonpath or [])])
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(cwd), "PYTHONPATH": pp,
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(cwd), "TMPDIR": str(cwd), "PYTHONPATH": pp,
            "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}  # sin tokens ni variables del usuario
-    if cfg.use_bwrap and shutil.which("bwrap"):
-        cmd = ["bwrap", "--ro-bind", "/usr", "/usr", "--ro-bind-try", "/lib", "/lib",
-               "--ro-bind-try", "/lib64", "/lib64", "--ro-bind-try", "/bin", "/bin",
-               "--bind", str(cwd.parent), str(cwd.parent), "--proc", "/proc", "--dev", "/dev",
-               "--unshare-net", "--unshare-pid", "--chdir", str(cwd), *cmd]
-    elif cfg.sin_red and unshare_disponible():
-        # Solo red: el código no puede enviar nada a Internet, pero SÍ ve tus archivos (no es un aislamiento completo).
-        # Se levanta «lo» si existe `ip`, para que las pruebas que usan 127.0.0.1 sigan funcionando.
-        envoltura = ["sh", "-c", 'ip link set lo up 2>/dev/null; exec "$@"', "sh"] if shutil.which("ip") else ["--"]
-        cmd = ["unshare", "-Urn", *envoltura, *cmd]
+    lim = _limits(cfg)
+    if nivel == "bwrap":
+        cmd = comando_bwrap(cmd, cwd, ro, bool(cfg.sin_red))
+        pre = lim
+    else:
+        ll, _ = _preparar_landlock(cwd, ro, bool(cfg.sin_red), cmd[0] if cmd else None)
+        sc = _preparar_seccomp(bool(cfg.sin_red))
+
+        def pre():
+            lim()
+            ll()
+            sc()                                  # lo último: ya con límites y confinamiento puestos
     t0 = time.time()
     # La salida va a archivos temporales: RLIMIT_FSIZE los acota (50 MB). Con tuberías, un programa que imprime sin
     # parar llenaba la memoria de este proceso antes de que venciera el tiempo.
     with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
-        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
-                                start_new_session=True, preexec_fn=_limits(cfg))
+        try:
+            proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
+                                    start_new_session=True, preexec_fn=pre)
+        except subprocess.SubprocessError as e:   # no se pudo aplicar el aislamiento: NO se ejecutó nada
+            raise SinAislamiento(f"{MENSAJE} ({e})") from e
         timed_out = False
         try:
             proc.wait(timeout=cfg.sandbox_timeout_s)
