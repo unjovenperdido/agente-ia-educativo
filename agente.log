@@ -961,3 +961,50 @@ invalid key-value pair, expected key
 2026-12-28 20:42:58,447 INFO === Ciclo 460 (modo real) ===
 2026-12-28 20:43:31,530 INFO Dependencias instaladas: 12
 2026-12-28 20:46:23,693 INFO Agente detenido limpiamente en el ciclo 460
+2026-12-29 17:18:44,103 INFO Reencolados tras reinicio: 0
+2026-12-29 17:18:44,103 INFO === Ciclo 461 (modo real) ===
+2026-12-29 17:18:53,846 INFO Dependencias instaladas: 35
+2026-12-29 17:20:54,029 INFO === Ciclo 462 (modo real) ===
+2026-12-29 17:20:55,668 INFO Cola: +12 repos nuevos para 'python typer' (pág. 4)
+2026-12-29 17:22:20,461 INFO Dependencias instaladas: 20
+2026-12-29 17:24:39,266 INFO === Ciclo 463 (modo real) ===
+2026-12-29 17:25:12,691 INFO Dependencias instaladas: 27
+2026-12-29 17:26:59,185 INFO === Ciclo 464 (modo real) ===
+2026-12-29 17:27:18,377 INFO Dependencias instaladas: 12
+2026-12-29 17:29:06,136 INFO === Ciclo 465 (modo real) ===
+2026-12-29 17:29:21,006 INFO Dependencias instaladas: 14
+2026-12-29 17:31:24,374 INFO === Ciclo 466 (modo real) ===
+2026-12-29 17:31:43,606 INFO Dependencias instaladas: 19
+2026-12-29 17:33:29,862 INFO === Ciclo 467 (modo real) ===
+2026-12-29 17:33:57,860 WARNING Instalación por lotes fallida; una a una: 17 de 18
+2026-12-29 17:35:47,196 INFO === Ciclo 468 (modo real) ===
+2026-12-29 17:36:21,753 INFO Dependencias instaladas: 33
+2026-12-29 17:38:09,664 INFO === Ciclo 469 (modo real) ===
+2026-12-29 17:38:25,115 INFO Dependencias instaladas: 21
+2026-12-29 17:40:12,539 INFO === Ciclo 470 (modo real) ===
+2026-12-29 17:40:26,124 INFO Dependencias instaladas: 11
+2026-12-29 17:44:28,603 INFO === Ciclo 471 (modo real) ===
+2026-12-29 17:44:37,975 INFO Dependencias instaladas: 8
+2026-12-29 17:46:25,138 INFO === Ciclo 472 (modo real) ===
+2026-12-29 17:47:05,880 INFO Dependencias instaladas: 10
+2026-12-29 17:49:04,443 INFO === Ciclo 473 (modo real) ===
+2026-12-29 17:49:45,243 WARNING Instalación por lotes fallida; una a una: 35 de 36
+2026-12-29 17:51:43,013 INFO === Ciclo 474 (modo real) ===
+2026-12-29 17:51:43,891 INFO Cola: +12 repos nuevos para 'python typer' (pág. 5)
+2026-12-29 17:52:37,329 INFO Dependencias instaladas: 32
+2026-12-29 17:54:25,834 INFO === Ciclo 475 (modo real) ===
+2026-12-29 17:54:54,582 INFO Dependencias instaladas: 16
+2026-12-29 17:56:34,016 INFO Sueño: olvidó 0 por desuso, 976 duplicados y 0 por tope; conserva 0 recuerdos de la persona (intocables); podó 0 salidas, 0 trazas y 0 lecciones antiguas.
+2026-12-29 17:56:39,021 INFO === Ciclo 476 (modo real) ===
+2026-12-29 17:56:56,650 INFO Dependencias instaladas: 15
+2026-12-29 17:58:41,999 INFO === Ciclo 477 (modo real) ===
+2026-12-29 17:59:16,019 INFO Dependencias instaladas: 34
+2026-12-29 18:01:05,508 INFO === Ciclo 478 (modo real) ===
+2026-12-29 18:01:22,863 WARNING Instalación por lotes fallida; una a una: 11 de 12
+2026-12-29 18:03:06,198 INFO === Ciclo 479 (modo real) ===
+2026-12-29 18:03:41,087 INFO Dependencias instaladas: 16
+2026-12-29 18:05:33,121 INFO === Ciclo 480 (modo real) ===
+2026-12-29 18:10:25,061 INFO [escuela] doble -> OK
+2026-12-29 18:11:49,956 INFO [escuela] es_par -> OK
+2026-12-29 18:11:49,956 INFO Escuela: {'practicados': [('doble', True), ('es_par', True)], 'nivel': 1, 'resueltos': 2, 'total': 16}
+2026-12-29 18:11:54,962 INFO Agente detenido limpiamente en el ciclo 480
