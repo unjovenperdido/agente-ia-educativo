@@ -1008,3 +1008,30 @@ invalid key-value pair, expected key
 2026-12-29 18:11:49,956 INFO [escuela] es_par -> OK
 2026-12-29 18:11:49,956 INFO Escuela: {'practicados': [('doble', True), ('es_par', True)], 'nivel': 1, 'resueltos': 2, 'total': 16}
 2026-12-29 18:11:54,962 INFO Agente detenido limpiamente en el ciclo 480
+2026-12-30 04:09:21,371 INFO Reencolados tras reinicio: 0
+2026-12-30 04:09:21,371 INFO === Ciclo 481 (modo real) ===
+2026-12-30 04:09:23,538 WARNING Plugin ruff: salió con código 101: sage: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-30 04:09:36,250 INFO Dependencias instaladas: 25
+2026-12-30 04:11:27,156 INFO === Ciclo 482 (modo real) ===
+2026-12-30 04:11:27,830 WARNING Plugin ruff: salió con código 101: sage: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-30 04:11:36,989 INFO Dependencias instaladas: 20
+2026-12-30 04:13:25,933 INFO === Ciclo 483 (modo real) ===
+2026-12-30 04:13:26,606 WARNING Plugin ruff: salió con código 101: sage: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-30 04:13:37,385 INFO Dependencias instaladas: 16
+2026-12-30 04:15:26,501 INFO === Ciclo 484 (modo real) ===
+2026-12-30 04:15:26,917 WARNING Plugin ruff: salió con código 101: sage: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-30 04:15:34,843 INFO Dependencias instaladas: 15
+2026-12-30 04:17:22,746 INFO === Ciclo 485 (modo real) ===
+2026-12-30 04:17:23,311 WARNING Plugin ruff: salió con código 101: sage: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-30 04:17:28,592 INFO Dependencias instaladas: 6
+2026-12-30 04:19:14,710 INFO === Ciclo 486 (modo real) ===
+2026-12-30 04:19:15,527 INFO Cola: +9 repos nuevos para 'python typer' (pág. 6)
+2026-12-30 04:19:17,480 WARNING Plugin ruff: salió con código 101: sage: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-30 04:19:38,304 INFO Dependencias instaladas: 7
+2026-12-30 04:21:28,584 INFO Agente detenido limpiamente en el ciclo 486
