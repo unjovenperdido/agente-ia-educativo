@@ -53,7 +53,7 @@ jobs:
         # Actívalo en Settings → Secrets and variables → Actions → Variables: USE_OLLAMA = true
         # Opcional: OLLAMA_MODEL para elegir otro modelo (por defecto qwen3:4b, ~4 GB, cabe en el runner).
         # El modelo redacta notas y propone arreglos de código que solo se aceptan si las pruebas pasan.
-        if: ${{ vars.USE_OLLAMA == 'true' }}
+        if: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' }}
         env:
           MODELO: ${{ vars.OLLAMA_MODEL || 'qwen3:4b' }}
         run: |
@@ -66,11 +66,24 @@ jobs:
         env:
           AGENTE_HOME: ${{ github.workspace }}/data
           GITHUB_TOKEN: ${{ github.token }}   # solo lectura; sube el límite de la API de búsqueda
-          OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && (vars.OLLAMA_MODEL || 'qwen3:4b') || '' }}
+          # Modelo en la nube (nivel gratuito): variables LLM_BASE_URL y LLM_MODEL + secreto LLM_API_KEY.
+          # La clave solo la ve el agente: el código ajeno corre aislado y no puede leerla.
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          OLLAMA_MODEL: ${{ vars.USE_OLLAMA == 'true' && vars.LLM_BASE_URL == '' && (vars.OLLAMA_MODEL || 'qwen3:4b') || '' }}
           CICLOS: ${{ github.event.inputs.ciclos || '20' }}
         run: |
           python agente_ia/agent.py --real --execute-untrusted --install-deps \
             --cycles "$CICLOS" --sleep 5
+
+      - name: Resumen del uso del modelo
+        if: always()
+        run: |
+          {
+            echo "### Modelo"
+            grep -h "Modelo:" data/agente.log | tail -1 || echo "(sin datos)"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Empaquetar estado (sin temporales)
         run: |

@@ -14,6 +14,17 @@ THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S)   # también si el recorte
 _dormir = time.sleep                                     # sustituible en pruebas
 ultimo_error = ""                                        # motivo legible del último fallo (para decírselo al usuario)
 REINTENTABLES = (429, 500, 502, 503, 504)
+USO = {"ok": 0, "fallo": 0, "sin_modelo": 0}              # llamadas desde que arrancó el proceso
+ultimo_modelo = ""                                       # modelo que respondió por última vez
+
+
+def _contar(clave: str) -> None:
+    USO[clave] += 1
+
+
+def resumen_uso() -> str:
+    t = f"Modelo: {USO['ok']} respuestas del modelo, {USO['fallo']} fallos (se usó plantilla), {USO['sin_modelo']} sin modelo configurado"
+    return t + (f"; último modelo: {ultimo_modelo}" if ultimo_modelo else "") + (f"; último error: {ultimo_error}" if ultimo_error and USO["fallo"] else "")
 
 
 def _espera(retry_after: str | None, intento: int, tope: float) -> float:
@@ -75,7 +86,9 @@ def _a_ollama(m: dict) -> dict:
 def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str | None = None) -> str | None:
     """Conversación con historial (system/user/assistant). None si no hay modelo o falla.
     `modelo` sustituye al modelo por defecto (lo usa el enrutador para el nivel capaz)."""
+    global ultimo_modelo
     if not available(cfg):
+        _contar("sin_modelo")
         return None
     try:
         if cfg.llm_base_url:
@@ -93,42 +106,24 @@ def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str |
             req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"})
             text = _post(req, cfg)["message"]["content"]
-        return THINK.sub("", text).strip() or None
+        limpio = THINK.sub("", text).strip() or None
+        if limpio:
+            _contar("ok")
+            ultimo_modelo = modelo or (cfg.llm_model if cfg.llm_base_url else cfg.ollama_model)
+        else:
+            _contar("fallo")
+        return limpio
     except Exception as e:
         global ultimo_error
         ultimo_error = ultimo_error or f"respuesta inesperada del modelo ({type(e).__name__})"
+        _contar("fallo")
         return None
-
-
-def _openai_compatible(cfg: Config, prompt: str, max_tokens: int) -> str:
-    body = json.dumps({"model": cfg.llm_model, "messages": [{"role": "user", "content": prompt}],
-                       "temperature": 0.2, "max_tokens": max_tokens}).encode()
-    req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions", data=body,
-                                 headers=_headers(cfg))
-    with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
-        return json.load(r)["choices"][0]["message"]["content"]
-
-
-def _ollama(cfg: Config, prompt: str, max_tokens: int) -> str:
-    if cfg.ollama_model.startswith("qwen3"):
-        prompt += " /no_think"          # Qwen3: desactiva el modo de razonamiento largo (lento en CPU)
-    body = json.dumps({"model": cfg.ollama_model, "prompt": prompt, "stream": False,
-                       "options": {"temperature": 0.2, "num_predict": max_tokens}}).encode()
-    req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=body,
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=cfg.llm_timeout_s) as r:
-        return json.load(r).get("response", "")
 
 
 def complete(cfg: Config, prompt: str, max_tokens: int = 600) -> str | None:
-    """Respuesta del modelo local, o None si no hay modelo o falla (el agente nunca depende de él)."""
-    if not available(cfg):
-        return None
-    try:
-        text = _openai_compatible(cfg, prompt, max_tokens) if cfg.llm_base_url else _ollama(cfg, prompt, max_tokens)
-        return THINK.sub("", text).strip() or None
-    except Exception:
-        return None
+    """Respuesta del modelo, o None si no hay modelo o falla (el agente nunca depende de él).
+    Pasa por `chat`: reintentos ante límites de cupo, motivo legible del fallo y recuento de uso."""
+    return chat(cfg, [{"role": "user", "content": prompt}], max_tokens)
 
 
 def explain(cfg: Config, prompt: str, fallback: str) -> str:

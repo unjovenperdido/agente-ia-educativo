@@ -350,6 +350,7 @@ def main() -> None:
     ap.add_argument("--bwrap", action="store_true", help="(obsoleto) el aislamiento se elige solo: Landlock, y bubblewrap si no hay Landlock")
     ap.add_argument("--sin-red", action="store_true", help="(por defecto) el código ajeno corre sin red")
     ap.add_argument("--con-red", action="store_true", help="Permite red al código ajeno (no recomendado)")
+    ap.add_argument("--ping-modelo", action="store_true", help="UNA sola llamada al modelo configurado: comprueba clave, URL y modelo")
     ap.add_argument("--verificar-modelo", action="store_true", help="Comprueba si el modelo configurado sigue el protocolo JSON del asistente")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
     a = ap.parse_args()
@@ -375,6 +376,18 @@ def main() -> None:
         import escuela
         print(json.dumps(escuela.sesion(cfg, DB(cfg.db_path), a.escuela), ensure_ascii=False))
         return
+    if a.ping_modelo:
+        import llm
+        from urllib.parse import urlparse
+        destino = urlparse(cfg.llm_base_url).netloc if cfg.llm_base_url else ("Ollama local" if cfg.ollama_model else "ninguno")
+        print(f"Proveedor: {destino} · modelo: {cfg.llm_model if cfg.llm_base_url else cfg.ollama_model} · clave configurada: {bool(cfg.llm_api_key)}")
+        if not llm.available(cfg):
+            print("[--] No hay modelo configurado (LLM_BASE_URL o OLLAMA_MODEL): el agente usará plantillas.")
+            sys.exit(1)
+        t0 = time.time()
+        r = llm.chat(cfg, [{"role": "user", "content": "Responde solo con la palabra: listo"}], 20)
+        print(f"[{'OK' if r else '--'}] {('respuesta: ' + r[:60]) if r else 'sin respuesta: ' + (llm.ultimo_error or 'desconocido')} ({time.time() - t0:.1f}s)")
+        sys.exit(0 if r else 1)
     if a.verificar_modelo:
         import enrutador
         for nombre, ok, nota in enrutador.verificar_modelo(cfg):
@@ -418,6 +431,8 @@ def main() -> None:
         except Exception:
             log.exception("Error inesperado en el ciclo; el agente continúa")
         db.kv_set("cycle", cycle)  # checkpoint al final de cada ciclo
+        import llm
+        log.info("%s", llm.resumen_uso())          # deja constancia de si se usó el modelo o las plantillas
         done += 1
         if cfg.mantenimiento_cada and cycle % cfg.mantenimiento_cada == 0:
             try:
@@ -440,6 +455,8 @@ def main() -> None:
         for _ in range(int(cfg.cycle_sleep_s * 10)):  # espera interrumpible
             if stop["flag"]: break
             time.sleep(0.1)
+    import llm
+    log.info("%s", llm.resumen_uso())
     log.info("Agente detenido limpiamente en el ciclo %s", db.kv_get("cycle"))
 
 
