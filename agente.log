@@ -1035,3 +1035,17 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-30 04:19:38,304 INFO Dependencias instaladas: 7
 2026-12-30 04:21:28,584 INFO Agente detenido limpiamente en el ciclo 486
+2026-12-30 04:53:20,327 INFO Reencolados tras reinicio: 0
+2026-12-30 04:53:20,327 INFO === Ciclo 487 (modo real) ===
+2026-12-30 04:53:38,009 INFO Dependencias instaladas: 19
+2026-12-30 04:55:23,344 INFO === Ciclo 488 (modo real) ===
+2026-12-30 04:55:36,796 INFO Dependencias instaladas: 12
+2026-12-30 04:57:46,013 INFO === Ciclo 489 (modo real) ===
+2026-12-30 04:58:03,444 INFO Dependencias instaladas: 26
+2026-12-30 05:00:15,772 INFO === Ciclo 490 (modo real) ===
+2026-12-30 05:00:27,628 INFO Dependencias instaladas: 9
+2026-12-30 05:04:16,895 INFO === Ciclo 491 (modo real) ===
+2026-12-30 05:04:46,841 INFO Dependencias instaladas: 15
+2026-12-30 05:07:01,410 INFO === Ciclo 492 (modo real) ===
+2026-12-30 05:07:07,191 INFO Dependencias instaladas: 6
+2026-12-30 05:08:49,997 INFO Agente detenido limpiamente en el ciclo 492
