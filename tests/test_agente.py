@@ -2199,6 +2199,13 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
             self.assertIn(v, y)
         self.assertIn("Resumen del uso del modelo", y)
 
+    def test_el_flujo_prueba_el_modelo_antes_de_gastar_ciclos(self):
+        y = (ROOT / ".github" / "workflows" / "agente.yml").read_text()
+        self.assertIn("--ping-modelo", y)
+        self.assertIn("needs: probar", y)
+        self.assertIn("solo_probar", y)
+        self.assertNotRegex(y, r"echo[^\n]*LLM_API_KEY")      # la clave nunca se imprime
+
 
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
