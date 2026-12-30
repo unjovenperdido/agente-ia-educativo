@@ -184,17 +184,18 @@ def _preparar_landlock(cwd: Path, leer: list[Path], sin_red: bool, cmd0: str | N
     return aplicar, f"landlock(abi={abi})"
 
 
-_ARCH = {"x86_64": (0xC000003E, 41), "aarch64": (0xC00000B7, 198)}   # (AUDIT_ARCH, número de «socket»)
+# (AUDIT_ARCH, socket, setpgid, setsid)
+_ARCH = {"x86_64": (0xC000003E, 41, 109, 112), "aarch64": (0xC00000B7, 198, 154, 157)}
 _NR_IO_URING_SETUP = 425
 
 
 def _preparar_seccomp(sin_red: bool):
-    """Filtro seccomp: bloquea la creación de sockets (todos si `sin_red`; si no, solo los que no sean IPv4/IPv6)
-    y io_uring (que también puede abrir sockets). Si la arquitectura no está soportada: SinAislamiento."""
+    """Filtro seccomp: bloquea la creación de sockets (todos si `sin_red`; si no, solo los que no sean IPv4/IPv6),
+    io_uring y el cambio de sesión/grupo de procesos (así todo lo que lance la tarea muere con ella). Si la arquitectura no está soportada: SinAislamiento."""
     m = platform.machine()
     if m not in _ARCH:
         raise SinAislamiento(f"seccomp no soportado en {m}")
-    audit, nr_socket = _ARCH[m]
+    audit, nr_socket, nr_setpgid, nr_setsid = _ARCH[m]
     EPERM_RET = 0x00050000 | 1                      # SECCOMP_RET_ERRNO | EPERM
     ALLOW = 0x7FFF0000
     ins: list[tuple[int, int, int, int]] = []
@@ -205,8 +206,9 @@ def _preparar_seccomp(sin_red: bool):
     i(0x15, 1, 0, audit)                            # si es la nativa, salta el rechazo
     i(0x06, 0, 0, EPERM_RET)                        # otra arquitectura (p. ej. 32 bits): se niega todo
     i(0x20, 0, 0, 0)                                # A = nº de llamada
-    i(0x15, 0, 1, _NR_IO_URING_SETUP)
-    i(0x06, 0, 0, EPERM_RET)
+    for nr in (_NR_IO_URING_SETUP, nr_setpgid, nr_setsid):   # no puede salirse de su grupo de procesos
+        i(0x15, 0, 1, nr)
+        i(0x06, 0, 0, EPERM_RET)
     i(0x15, 1, 0, nr_socket)                        # si no es socket(): permitir
     i(0x06, 0, 0, ALLOW)
     if sin_red:
@@ -272,6 +274,10 @@ if leer(ppid_env): mal.append("lee el entorno del padre")
 if escribir(os.path.join(os.path.dirname(canario), "fuera.txt")): mal.append("escribe fuera de su carpeta")
 if not escribir("propio.txt"): mal.append("no puede escribir en su carpeta")
 if conecta(socket.AF_UNIX, ruta_unix): mal.append("usa sockets Unix")
+try:
+    os.setsid(); mal.append("puede cambiar de sesión")
+except OSError:
+    pass
 if sin_red:
     if conecta(socket.AF_INET, ("127.0.0.1", puerto)): mal.append("tiene red")
     try:

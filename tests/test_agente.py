@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -14,7 +15,8 @@ from pathlib import Path
 from unittest import mock
 from urllib.error import URLError
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agente_ia"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "agente_ia"))
 
 import agent  # noqa: E402
 from analyzer import analyze_repo  # noqa: E402
@@ -563,6 +565,8 @@ class TestDependencias(unittest.TestCase):
 
             def falso(cmd, **kw):
                 llamadas.append(cmd)
+                if "venv" in cmd:                                    # simula la creación del venv
+                    (Path(cmd[-1]) / "lib" / "python3.99" / "site-packages").mkdir(parents=True)
                 return mock.Mock(returncode=1 if ("mala-b" in cmd and "pip" in cmd and "buena-a" in cmd) or cmd[-1] == "mala-b" else 0)
 
             with mock.patch("deps.subprocess.run", side_effect=falso):
@@ -571,6 +575,7 @@ class TestDependencias(unittest.TestCase):
             self.assertTrue(py.endswith("venv/bin/python"))
             self.assertEqual(len(pips), 1 + 4)                       # lote + buena-a + mala-b + pytest + setuptools
             self.assertTrue(all("--only-binary=:all:" in c for c in pips))
+            self.assertTrue(all(c[0] == sys.executable for c in pips))   # el pip del intérprete base, no el del venv
             self.assertFalse(any("-e" in c or any("://" in a for a in c) for c in pips))
 
     def test_sin_install_deps_usa_el_interprete_base_pero_anade_src(self):
@@ -1911,6 +1916,197 @@ class TestAislamiento(unittest.TestCase):
             ajeno.kill()
             ajeno.wait()
 
+
+
+class TestEndurecimiento(unittest.TestCase):
+    """Procesos de las tareas, instalación de dependencias y paquete de estado."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sandbox
+        cls.sandbox = sandbox
+        cls.hay = bool(sandbox.aislamiento(Config()))
+
+    def _requiere(self):
+        if not self.hay:
+            self.skipTest("este equipo no ofrece aislamiento verificado")
+
+    @staticmethod
+    def _cmdlines():
+        out = []
+        for e in os.scandir("/proc"):
+            if e.name.isdigit():
+                try:
+                    out.append(Path(e.path, "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace"))
+                except OSError:
+                    pass
+        return out
+
+    # ---------- procesos ----------
+    def test_al_terminar_no_queda_ningun_proceso_de_la_tarea(self):
+        self._requiere()
+        marca = "37.4242"
+        codigo = ("import subprocess, os\n"
+                  f"subprocess.Popen(['sleep', '{marca}'])\n"
+                  "try:\n    os.setsid(); print('SESION LIBRE')\nexcept OSError:\n    print('SESION FIJA')\n"
+                  f"subprocess.Popen(['sh', '-c', 'sleep {marca}'], start_new_session=False)\n")
+        with tempfile.TemporaryDirectory() as d:
+            r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), Config())
+        self.assertIn("SESION FIJA", r.stdout)
+        time.sleep(0.3)
+        self.assertEqual([c for c in self._cmdlines() if f"sleep {marca}" in c], [])
+
+    def test_las_tareas_tienen_tope_de_procesos(self):
+        self._requiere()
+        antes = self.sandbox._procesos_del_usuario()
+        codigo = "import resource; print('NPROC', resource.getrlimit(resource.RLIMIT_NPROC)[0])"
+        with tempfile.TemporaryDirectory() as d:
+            r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), Config())
+        blando = int(r.stdout.split()[1])
+        despues = self.sandbox._procesos_del_usuario()
+        self.assertTrue(antes + 64 - 40 <= blando <= despues + 64 + 40, (antes, blando, despues))
+
+    def test_el_tope_de_procesos_frena_una_rafaga(self):
+        self._requiere()
+        if os.geteuid() == 0:
+            self.skipTest("el tope de procesos no se aplica a root; se comprueba en CI como usuario normal")
+        codigo = ("import subprocess\nn = 0\n"
+                  "for _ in range(400):\n"
+                  "    try: subprocess.Popen(['sleep', '5']); n += 1\n"
+                  "    except OSError: break\n"
+                  "print('LANZADOS', n)")
+        cfg = Config(sandbox_max_procs=32)
+        with tempfile.TemporaryDirectory() as d:
+            r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), cfg)
+        self.assertLess(int(r.stdout.split()[-1]), 100)
+
+    # ---------- instalación de dependencias ----------
+    @staticmethod
+    def _rueda(destino: Path, marca: Path) -> Path:
+        import zipfile
+        destino.mkdir(parents=True, exist_ok=True)
+        w = destino / "marca-1.0-py3-none-any.whl"
+        di = "marca-1.0.dist-info"
+        with zipfile.ZipFile(w, "w") as z:
+            z.writestr("marca.pth", f"import os; open({str(marca)!r}, 'w').write('x')\n")
+            z.writestr(f"{di}/METADATA", "Metadata-Version: 2.1\nName: marca\nVersion: 1.0\n")
+            z.writestr(f"{di}/WHEEL", "Wheel-Version: 1.0\nGenerator: prueba\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+            z.writestr(f"{di}/RECORD", "")
+        return w
+
+    def test_instalar_dependencias_no_arranca_el_python_del_venv(self):
+        import deps
+        import venv as _venv
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            marca = tmp / "se_ejecuto.txt"
+            self._rueda(tmp / "ruedas", marca)
+            v = tmp / "venv"
+            _venv.create(v, with_pip=False)
+            env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp), "PIP_NO_INPUT": "1"}
+            ok = deps._pip(v, ["--no-index", "--find-links", str(tmp / "ruedas"), "marca"], 120, env)
+            self.assertTrue(ok)
+            self.assertTrue(list(deps._site_packages(v).glob("marca.pth")))   # quedó instalada
+            self.assertFalse(marca.exists())                                  # y no se ejecutó nada al instalar
+            subprocess.run([str(v / "bin" / "python"), "-c", "pass"], check=True)
+            self.assertTrue(marca.exists())     # (control: solo arrancando el venv se activaría; por eso se hace dentro del aislamiento)
+
+    def test_el_python_del_venv_solo_arranca_dentro_del_aislamiento(self):
+        self._requiere()
+        import deps
+        import venv as _venv
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            marca = tmp / "fuera" / "se_ejecuto.txt"
+            marca.parent.mkdir()
+            self._rueda(tmp / "ruedas", marca)
+            v = tmp / "venv"
+            _venv.create(v, with_pip=False)
+            env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp), "PIP_NO_INPUT": "1"}
+            self.assertTrue(deps._pip(v, ["--no-index", "--find-links", str(tmp / "ruedas"), "marca"], 120, env))
+            trabajo = tmp / "trabajo"
+            trabajo.mkdir()
+            r = self.sandbox.run([str(v / "bin" / "python"), "-c", "print('hola')"], trabajo, Config(), [v])
+            self.assertIn("hola", r.stdout)
+            self.assertFalse(marca.exists())    # el código de la rueda no pudo escribir fuera de la carpeta de trabajo
+
+    # ---------- paquete de estado ----------
+    def _tgz(self, d: Path, entradas) -> Path:
+        import io
+        import tarfile
+        ruta = d / "estado.tgz"
+        with tarfile.open(ruta, "w:gz") as tf:
+            for nombre, tipo, datos in entradas:
+                ti = tarfile.TarInfo(nombre)
+                if tipo == "f":
+                    ti.size = len(datos)
+                    tf.addfile(ti, io.BytesIO(datos))
+                elif tipo == "d":
+                    ti.type = tarfile.DIRTYPE
+                    tf.addfile(ti)
+                elif tipo == "l":
+                    ti.type = tarfile.SYMTYPE
+                    ti.linkname = datos
+                    tf.addfile(ti)
+                elif tipo == "h":
+                    ti.type = tarfile.LNKTYPE
+                    ti.linkname = datos
+                    tf.addfile(ti)
+                elif tipo == "p":
+                    ti.type = tarfile.FIFOTYPE
+                    tf.addfile(ti)
+        return ruta
+
+    def test_el_paquete_de_estado_normal_se_extrae(self):
+        sys.path.insert(0, str(ROOT / "packaging"))
+        import validar_estado as ve
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            t = self._tgz(d, [("conocimiento", "d", b""), ("conocimiento/a.md", "f", b"hola"), ("agente.db", "f", b"x" * 100)])
+            n = ve.extraer(t, d / "out")
+            self.assertEqual(n, 3)
+            self.assertEqual((d / "out" / "conocimiento" / "a.md").read_text(), "hola")
+
+    def test_el_paquete_de_estado_rechaza_entradas_no_permitidas(self):
+        sys.path.insert(0, str(ROOT / "packaging"))
+        import validar_estado as ve
+        malos = {
+            "ruta con ..": [("../fuera.txt", "f", b"x")],
+            "ruta absoluta": [("/etc/x", "f", b"x")],
+            "enlace simbólico": [("a", "l", "/etc/passwd")],
+            "enlace duro": [("a", "f", b"x"), ("b", "h", "a")],
+            "tubería": [("p", "p", b"")],
+            "carpeta .git": [(".git/config", "f", b"x")],
+            "carpeta de flujos": [(".github/workflows/x.yml", "f", b"x")],
+            "anidada reservada": [("a/.github/x", "f", b"x")],
+        }
+        for caso, entradas in malos.items():
+            with self.subTest(caso), tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                t = self._tgz(d, entradas)
+                with self.assertRaises(ve.EstadoInvalido):
+                    ve.extraer(t, d / "out")
+                self.assertFalse((d / "out").exists() and any((d / "out").iterdir()))
+
+    def test_el_paquete_de_estado_tiene_topes(self):
+        sys.path.insert(0, str(ROOT / "packaging"))
+        import validar_estado as ve
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            t = self._tgz(d, [("a", "f", b"x" * 5000)])
+            with self.assertRaises(ve.EstadoInvalido):
+                ve.validar(t, max_bytes=1000)
+            t = self._tgz(d, [(f"f{i}", "f", b"x") for i in range(10)])
+            with self.assertRaises(ve.EstadoInvalido):
+                ve.validar(t, max_archivos=5)
+            (d / "roto.tgz").write_bytes(b"no es un tar")
+            with self.assertRaises(ve.EstadoInvalido):
+                ve.validar(d / "roto.tgz")
+
+    def test_el_flujo_publica_solo_tras_validar_el_paquete(self):
+        y = (ROOT / ".github" / "workflows" / "agente.yml").read_text()
+        self.assertIn("packaging/validar_estado.py", y)
+        self.assertNotIn("tar -xzf", y)
 
 
 class TestDoctor(unittest.TestCase):

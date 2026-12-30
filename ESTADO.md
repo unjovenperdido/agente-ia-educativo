@@ -1,6 +1,6 @@
 # ESTADO del proyecto
 
-Revisado el 27-dic-2026 en la rama `revision-seguridad` (parte de `main` en `04c6dcf`; `main` no se ha tocado). Todo lo que aquí figura como «comprobado» se ejecutó en esta revisión; lo demás se dice explícitamente.
+Revisado el 29-dic-2026 sobre `main` (`028f14b`) más la rama de endurecimiento en revisión. Todo lo que aquí figura como «comprobado» se ejecutó en esta revisión; lo demás se dice explícitamente.
 
 ## 1. Qué hace y cuál es la meta
 
@@ -19,7 +19,7 @@ Revisado el 27-dic-2026 en la rama `revision-seguridad` (parte de `main` en `04c
 
 | Componente | Evidencia (hoy) |
 |---|---|
-| Núcleo Python (agente, asistente, memoria, sandbox, escuela, panel, enrutador, modo sin modelo, mantenimiento) | `python3 tests/test_agente.py` → **155 pruebas, todas OK** (131 en `main` + 7 de mantenimiento + 17 de aislamiento y red, estas 24 solo en esta rama). Python 3.13. |
+| Núcleo Python (agente, asistente, memoria, sandbox, escuela, panel, enrutador, modo sin modelo, mantenimiento) | `python3 tests/test_agente.py` → **164 pruebas, todas OK**. Python 3.13. |
 | Resistencia a fallos (formato JSON roto, 429, servidor caído, bucles, inyección, DNS rebinding, contexto largo, ahorro de cupo) | `python3 tests/simulador.py` → 9 de 9 escenarios ✅. Los 8 primeros ejecutan código real contra un servidor de modelo falso; el 9 usa tareas sintéticas con supuestos. |
 | Lógica de la versión web | `node web/prueba_nucleo.js` → OK. La interfaz se probó el 24-dic con Chromium sin pantalla (Playwright) y un modelo simulado; **no se repitió hoy** y ese script no está en el repositorio. |
 | CLI en carpeta temporal (`--mantenimiento`, `--simulate --cycles 2`, `--tarea "cuánto es 6*7"` sin modelo) | Ejecutadas hoy: terminan bien; la última responde `6*7 = 42`. |
@@ -34,7 +34,7 @@ Revisado el 27-dic-2026 en la rama `revision-seguridad` (parte de `main` en `04c
 - **Flujo «Web» falla siempre** (falla en el paso `configure-pages`). Casi seguro porque GitHub Pages no está activado; no leí el mensaje exacto. Solo puede arreglarlo el dueño del repositorio (Settings → Pages → Source: GitHub Actions): el proxy de esta sesión bloquea esa API.
 
 **Sin terminar / sin subir (cambios locales sin commit)**
-- Esta rama (pendiente de tu revisión y de unirla): modo servidor y olvido, y ejecución de código solo con aislamiento verificado (`agente_ia/aislamiento.py`, `sandbox.py`). Detalle en el diff.
+- Ya en `main`: modo servidor y olvido, y ejecución de código solo con aislamiento verificado (`agente_ia/aislamiento.py`, `sandbox.py`). Detalle en el diff.
 - Modo servidor y olvido: `agente_ia/mantenimiento.py`, `packaging/agente-ia.service`, `packaging/instalar_servidor.sh`, cambios en `agent.py`, `config.py`, `db.py`, `memory.py` (flag `--bwrap`, gancho de mantenimiento/Escuela/PAUSA en el bucle) y 7 pruebas nuevas.
 - Falta `SERVIDOR.md`, el enlace en el README y pruebas del `.service`/instalador. El gancho de mantenimiento dentro del bucle continuo solo se probó por separado, no durante 25 ciclos seguidos.
 - No se implementó la consolidación por resúmenes con modelo: hoy solo olvida, quita duplicados y aplica un tope. Los pesos del modelo no cambian nunca; lo que se renueva es memoria y datos.
@@ -72,7 +72,7 @@ agente-ia-educativo/
 │   ├── curriculo.py, escuela.py, fixer.py, skills.py   Enseñanza y arreglos automáticos
 │   ├── app.py              Panel local (127.0.0.1 + token)
 │   └── digest.py, journal.py, dashboard.py, bench.py, capabilities.py   Informes y utilidades
-├── tests/                test_agente.py (155), test_android.py, simulador.py, referencias.py
+├── tests/                test_agente.py (164), test_android.py, simulador.py, referencias.py
 ├── web/                  Versión web: plantilla.html + nucleo.js → index.html (construir.py)
 ├── android/              App Java, Gradle, pruebas de lógica pura, script de clave de firma
 ├── packaging/            build.py (.deb/.pyz), icono, servicio y instalador de servidor

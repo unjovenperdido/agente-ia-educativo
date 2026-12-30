@@ -54,6 +54,7 @@ class Config:
     # --- Sandbox ---
     sandbox_timeout_s: int = 20
     sandbox_mem_mb: int = 1024
+    sandbox_max_procs: int = 64      # procesos nuevos que puede tener a la vez una tarea
     epsilon: float = 0.2             # Probabilidad de explorar una estrategia al azar
 
     # --- Expansión de capacidades ---

@@ -279,10 +279,22 @@ def fake_metadata(root: Path, dest: Path) -> list[Path]:
     return [dest] if names else []
 
 
-def _pip(py: str, args: list[str], timeout: int, env: dict) -> bool:
+def _site_packages(venv: Path) -> Path | None:
+    for d in sorted((venv / "lib").glob("python3*/site-packages")):
+        return d
+    return None
+
+
+def _pip(venv: Path, args: list[str], timeout: int, env: dict) -> bool:
+    """Instala solo ruedas (sin compilar) usando el pip del intérprete base y escribiendo en el venv.
+    El Python del venv NO se arranca aquí: nada de lo instalado se ejecuta durante la instalación."""
+    sp = _site_packages(venv)
+    if sp is None:
+        return False
     try:
-        r = subprocess.run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--no-input",
-                            "--only-binary=:all:", *args], capture_output=True, timeout=timeout, env=env)
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--no-input",
+                            "--only-binary=:all:", "--no-compile", "--target", str(sp), "--upgrade", *args],
+                           capture_output=True, timeout=timeout, env=env)
         return r.returncode == 0
     except subprocess.TimeoutExpired:
         return False
@@ -308,7 +320,7 @@ def prepare_python(cfg: Config, root: Path, log) -> tuple[str, list[Path]]:
         return sys.executable, extra
     py = str(venv / "bin" / "python")
     wanted = reqs + EXTRA_TOOLS
-    if _pip(py, wanted, 300, env):
+    if _pip(venv, wanted, 300, env):
         log.info("Dependencias instaladas: %d", len(wanted))
         return py, extra
     # Una dependencia sin wheel o inalcanzable hunde el lote entero: se reintenta una a una (con presupuesto)
@@ -316,6 +328,6 @@ def prepare_python(cfg: Config, root: Path, log) -> tuple[str, list[Path]]:
     for r in wanted:
         if time.time() > deadline:
             break
-        ok += _pip(py, [r], 60, env)
+        ok += _pip(venv, [r], 60, env)
     log.warning("Instalación por lotes fallida; una a una: %d de %d", ok, len(wanted))
     return (py if ok else sys.executable), extra
