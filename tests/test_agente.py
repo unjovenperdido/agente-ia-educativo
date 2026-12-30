@@ -2127,6 +2127,79 @@ class TestEndurecimiento(unittest.TestCase):
         self.assertNotIn("tar -xzf", y)
 
 
+class TestRegistroDeUsoDelModelo(unittest.TestCase):
+    """Dejar constancia de si se usó el modelo o las plantillas de respaldo."""
+
+    def setUp(self):
+        import llm
+        self.llm = llm
+        llm.USO.update(ok=0, fallo=0, sin_modelo=0)
+        llm.ultimo_modelo = ""
+        llm.ultimo_error = ""
+
+    @staticmethod
+    def _resp(texto):
+        r = mock.MagicMock()
+        r.__enter__.return_value = r
+        r.read.return_value = json.dumps({"choices": [{"message": {"content": texto}}]}).encode()
+        return r
+
+    def test_sin_modelo_cuenta_y_devuelve_none(self):
+        cfg = Config(llm_base_url=None, ollama_model=None)
+        self.assertIsNone(self.llm.complete(cfg, "hola"))
+        self.assertEqual(self.llm.USO["sin_modelo"], 1)
+        self.assertIn("1 sin modelo", self.llm.resumen_uso())
+
+    def test_respuesta_del_modelo_se_cuenta_y_recuerda_el_modelo(self):
+        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="mi-modelo", llm_api_key="k")
+        with mock.patch("urllib.request.urlopen", return_value=self._resp("hola desde el modelo")):
+            self.assertEqual(self.llm.complete(cfg, "hola"), "hola desde el modelo")
+        self.assertEqual((self.llm.USO["ok"], self.llm.USO["fallo"]), (1, 0))
+        self.assertIn("mi-modelo", self.llm.resumen_uso())
+
+    def test_fallo_del_proveedor_se_cuenta_con_motivo_legible(self):
+        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="m", llm_api_key="mala", llm_reintentos=0)
+        err = urllib.error.HTTPError("u", 401, "no", {}, None)
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            self.assertIsNone(self.llm.complete(cfg, "hola"))
+        self.assertEqual(self.llm.USO["fallo"], 1)
+        self.assertIn("clave rechazada", self.llm.resumen_uso())
+
+    def test_complete_reintenta_ante_429_del_nivel_gratuito(self):
+        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="m", llm_reintentos=2)
+        e429 = urllib.error.HTTPError("u", 429, "limite", {"Retry-After": "1"}, None)
+        with mock.patch("urllib.request.urlopen", side_effect=[e429, self._resp("ya")]), \
+             mock.patch.object(self.llm, "_dormir"):
+            self.assertEqual(self.llm.complete(cfg, "hola"), "ya")
+
+    def test_la_nota_dice_si_la_redacto_el_modelo_o_la_plantilla(self):
+        import journal
+        repo = {"full_name": "a/b", "stars": 1, "license": "MIT", "score": 1}
+        analisis = {"stats": {"archivos_py": 1, "funciones": 2}, "patrones": [], "calidad": 50, "malas_practicas": {}}
+        sin = journal.write_repo_note(Config(llm_base_url=None, ollama_model=None), repo, analisis, [], [])
+        self.assertIn("Redacción del resumen: plantilla de respaldo", sin)
+        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="mi-modelo")
+        with mock.patch("urllib.request.urlopen", return_value=self._resp("explicación del modelo")):
+            con = journal.write_repo_note(cfg, repo, analisis, [], [])
+        self.assertIn("Redacción del resumen: modelo (mi-modelo)", con)
+        self.assertIn("explicación del modelo", con)
+
+    def test_ping_modelo_sin_configurar_avisa_que_se_usaran_plantillas(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "OLLAMA"))}
+        with tempfile.TemporaryDirectory() as d:
+            env["AGENTE_HOME"] = d
+            r = subprocess.run([sys.executable, str(ROOT / "agente_ia" / "agent.py"), "--ping-modelo"],
+                               capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("plantillas", r.stdout)
+
+    def test_el_flujo_pasa_la_configuracion_de_nube_sin_escribir_claves(self):
+        y = (ROOT / ".github" / "workflows" / "agente.yml").read_text()
+        for v in ("LLM_BASE_URL", "LLM_MODEL", "secrets.LLM_API_KEY"):
+            self.assertIn(v, y)
+        self.assertIn("Resumen del uso del modelo", y)
+
+
 class TestDoctor(unittest.TestCase):
     def test_doctor_devuelve_diagnostico(self):
         res = agent.doctor(Config())

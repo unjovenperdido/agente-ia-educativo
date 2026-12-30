@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from config import Config
+import llm
 from llm import explain
 
 
@@ -13,10 +14,12 @@ def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
     fallback = (f"Este repositorio tiene {analysis['stats'].get('archivos_py', 0)} archivos Python y "
                 f"{analysis['stats'].get('funciones', 0)} funciones. "
                 f"Patrones detectados: {', '.join(analysis['patrones']) or 'ninguno destacable'}.")
+    antes = llm.USO["ok"]
     resumen = explain(cfg, f"Explica didácticamente en español este análisis de un repo: {analysis}", fallback)
+    origen = f"modelo ({llm.ultimo_modelo})" if llm.USO["ok"] > antes else "plantilla de respaldo (sin modelo o el modelo falló)"
 
     L = [f"# {name}", "", f"- Estrellas: {repo['stars']} · Licencia: {repo['license']} · Puntuación: {repo['score']}",
-         f"- Calidad medida (docs, tipos, tests): {analysis['calidad']}/100", "",
+         f"- Calidad medida (docs, tipos, tests): {analysis['calidad']}/100", f"- Redacción del resumen: {origen}", "",
          "## Qué hace y cómo está hecho", resumen, "", "## Patrones y técnicas"]
     L += [f"- {p}" for p in analysis["patrones"]] or ["- (ninguno detectado)"]
     L += ["", "## Errores comunes encontrados"]
