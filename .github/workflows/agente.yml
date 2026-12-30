@@ -100,7 +100,8 @@ jobs:
 
       - name: Publicar en la rama estado
         run: |
-          mkdir -p "$RUNNER_TEMP/estado" && tar -xzf "$RUNNER_TEMP/in/estado.tgz" -C "$RUNNER_TEMP/estado"
+          # El validador sale de main (código de confianza), no del paquete: si algo no cuadra, no se publica
+          python3 packaging/validar_estado.py "$RUNNER_TEMP/in/estado.tgz" "$RUNNER_TEMP/estado"
           git config user.name "agente-bot"
           git config user.email "agente-bot@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin estado >/dev/null 2>&1; then
