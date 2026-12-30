@@ -1956,6 +1956,24 @@ class TestEndurecimiento(unittest.TestCase):
         time.sleep(0.3)
         self.assertEqual([c for c in self._cmdlines() if f"sleep {marca}" in c], [])
 
+    def test_el_tope_cuenta_los_hilos_que_ya_existen(self):
+        self._requiere()
+        import threading
+        parar = threading.Event()
+        hilos = [threading.Thread(target=parar.wait, daemon=True) for _ in range(150)]
+        for h in hilos:
+            h.start()
+        try:
+            self.assertGreaterEqual(self.sandbox._procesos_del_usuario(), 150)
+            codigo = ("import threading\nthreading.stack_size(262144)\nev = threading.Event()\n"
+                      "ts = [threading.Thread(target=ev.wait) for _ in range(10)]\n"
+                      "[t.start() for t in ts]\nev.set()\nprint('HILOS_OK')")
+            with tempfile.TemporaryDirectory() as d:
+                r = self.sandbox.run([sys.executable, "-c", codigo], Path(d), Config())
+            self.assertIn("HILOS_OK", r.stdout, r.stderr)     # una tarea con varios hilos sigue funcionando
+        finally:
+            parar.set()
+
     def test_las_tareas_tienen_tope_de_procesos(self):
         self._requiere()
         antes = self.sandbox._procesos_del_usuario()

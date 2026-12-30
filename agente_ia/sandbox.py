@@ -33,12 +33,14 @@ class RunResult:
 
 
 def _procesos_del_usuario() -> int:
+    """Procesos E HILOS del usuario (el kernel cuenta ambos contra RLIMIT_NPROC)."""
     uid, n = os.getuid(), 0
     try:
         for e in os.scandir("/proc"):
             if e.name.isdigit():
                 try:
-                    n += e.stat().st_uid == uid
+                    if e.stat().st_uid == uid:
+                        n += max(1, len(os.listdir(f"{e.path}/task")))
                 except OSError:
                     pass
     except OSError:
