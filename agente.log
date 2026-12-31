@@ -1168,3 +1168,14 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-31 23:20:34,102 INFO Nota renovada: D4Vinci/Scrapling
 2026-12-31 23:20:47,281 INFO Nota renovada: pallets/click
 2026-12-31 23:20:47,284 INFO Modelo: 5 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:27:50,718 INFO Reencolados tras reinicio: 0
+2026-12-31 23:27:50,719 INFO === Ciclo 524 (modo real) ===
+2026-12-31 23:27:51,616 INFO Cola: +6 repos nuevos para 'python fastapi' (pág. 1, orden stars)
+2026-12-31 23:28:12,516 WARNING Instalación por lotes fallida; una a una: 19 de 20
+2026-12-31 23:28:14,300 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:28:19,305 INFO === Ciclo 525 (modo real) ===
+2026-12-31 23:29:07,340 WARNING Plugin bandit: salida demasiado grande
+2026-12-31 23:29:27,766 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:29:27,833 INFO Sueño: olvidó 0 por desuso, 5 duplicados y 0 por tope; conserva 0 recuerdos de la persona (intocables); podó 0 salidas, 0 trazas y 0 lecciones antiguas.
+2026-12-31 23:29:32,838 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:29:32,839 INFO Agente detenido limpiamente en el ciclo 525

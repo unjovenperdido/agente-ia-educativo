@@ -2,6 +2,11 @@
 
 Más reciente arriba; se conservan las últimas 200 entradas.
 
+- 2026-12-31 · leccion · nonebot/nonebot2: duplicado de otro recuerdo
+- 2026-12-31 · leccion · nonebot/nonebot2: duplicado de otro recuerdo
+- 2026-12-31 · leccion · ForeactLabs/OpenExecutive: duplicado de otro recuerdo
+- 2026-12-31 · leccion · ForeactLabs/OpenExecutive: duplicado de otro recuerdo
+- 2026-12-31 · leccion · ForeactLabs/OpenExecutive: duplicado de otro recuerdo
 - 2026-12-31 · leccion · modern-python/that-depends: duplicado de otro recuerdo
 - 2026-12-31 · leccion · maksimzayats/diwire: duplicado de otro recuerdo
 - 2026-12-31 · leccion · maksimzayats/diwire: duplicado de otro recuerdo
@@ -197,8 +202,3 @@ Más reciente arriba; se conservan las últimas 200 entradas.
 - 2026-12-29 · leccion · koldakov/futuramaapi: duplicado de otro recuerdo
 - 2026-12-29 · leccion · meadsteve/lagom: duplicado de otro recuerdo
 - 2026-12-29 · leccion · meadsteve/lagom: duplicado de otro recuerdo
-- 2026-12-29 · leccion · tox-dev/tox-uv: duplicado de otro recuerdo
-- 2026-12-29 · leccion · ymyzk/tox-gh-actions: duplicado de otro recuerdo
-- 2026-12-29 · leccion · whyisdifficult/jiratui: duplicado de otro recuerdo
-- 2026-12-29 · leccion · Aran404/SpotAPI: duplicado de otro recuerdo
-- 2026-12-29 · leccion · Aran404/SpotAPI: duplicado de otro recuerdo
