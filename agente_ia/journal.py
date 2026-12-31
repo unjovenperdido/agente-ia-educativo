@@ -21,7 +21,8 @@ def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
         if crudo:
             limpio = ctxmod.sanear_salida(crudo)
             if ctxmod.secciones_validas(limpio):
-                texto, origen = limpio, f"modelo ({llm.ultimo_modelo})"
+                texto = ctxmod.marcar_ejemplo(limpio, contexto.get("readme", ""))
+                origen = f"modelo ({llm.ultimo_modelo}); {ctxmod.LEYENDA_DEDUCIDO}"
             else:
                 origen = "plantilla de respaldo (el modelo no respetó el formato)"
     resumen = texto or ctxmod.respaldo(contexto, analysis)

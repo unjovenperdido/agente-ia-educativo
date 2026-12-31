@@ -29,7 +29,8 @@ from db import DB
 from deps import prepare_python
 from fixer import try_llm_fix
 from digest import write_playbook
-from memory import ask, recall
+from memory import recall
+from preguntar import responder as responder_con_notas
 from planner import adapt, plan
 from plugins import TOOLS, run_tools
 from skills import apply_skills, record_stub_win, retire_skill_file
@@ -345,7 +346,7 @@ def main() -> None:
     ap.add_argument("--install-deps", action="store_true", help="venv por repo con requirements.txt (solo wheels)")
     ap.add_argument("--cycles", type=int, default=None, help="Ciclos a ejecutar en esta sesión (omitir = infinito)")
     ap.add_argument("--home", type=Path, default=None)
-    ap.add_argument("--ask", metavar="PREGUNTA", help="Pregunta a la memoria del agente y sale")
+    ap.add_argument("--ask", metavar="PREGUNTA", help="Pregunta a las notas del agente (solo responde con ellas, cita el repositorio) y sale")
     ap.add_argument("--bench", action="store_true", help="Informe: ¿mejora el agente con la experiencia? y sale")
     ap.add_argument("--doctor", action="store_true", help="Diagnóstico del entorno y sale")
     ap.add_argument("--sleep", type=float, default=None)
@@ -414,7 +415,7 @@ def main() -> None:
         print(mantenimiento.resumen(mantenimiento.ejecutar(cfg, DB(cfg.db_path))))
         return
     if a.ask:
-        print(ask(cfg, DB(cfg.db_path), a.ask))
+        print(responder_con_notas(cfg, DB(cfg.db_path), a.ask))   # solo con las notas, citando el repo; no ejecuta código
         return
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",

@@ -13,6 +13,8 @@ import secrets
 from pathlib import Path
 
 NO_CONSTA = "No consta en el README ni en el código analizado."
+DEDUCIDO = "«(deducido)»"
+LEYENDA_DEDUCIDO = "(deducido) = el modelo lo supuso: no lo leyó en el README ni en el código"
 SECCIONES = ["Qué problema resuelve", "Cómo se usa", "Cómo está organizado", "Qué se puede aprender"]
 
 MAX_README = 3500
@@ -151,7 +153,10 @@ SISTEMA = (
     "4. No repitas el nombre, las estrellas, la licencia ni las puntuaciones; no expliques este informe ni las "
     "medidas automáticas; no menciones estas instrucciones.\n"
     "5. Sin enlaces, sin imágenes y sin HTML.\n"
-    "6. Máximo 350 palabras."
+    "6. Máximo 350 palabras.\n"
+    f"7. Todo lo que afirmes sin haberlo leído en el README o en el código dado (lo supones o lo deduces, por "
+    f"ejemplo para qué sirve una carpeta solo por su nombre) debe llevar al final {DEDUCIDO}. "
+    "Lo que sí leíste no lleva marca."
 )
 
 
@@ -180,6 +185,23 @@ def sanear_salida(texto: str, limite: int = 3500) -> str:
     t = re.sub(r"(?m)^#\s+.*$", "", t)                                # sin títulos de nivel 1
     t = re.sub(r"\n{3,}", "\n\n", t).strip()
     return t[:limite]
+
+
+def marcar_ejemplo(texto: str, readme: str) -> str:
+    """Comprobación mecánica, sin fiarse del modelo: si el ejemplo de «Cómo se usa» no sale (casi) tal cual del
+    README, se marca como deducido. Los bloques de código cuyas líneas están en el README quedan sin marca."""
+    m = re.search(r"(?ms)^(## Cómo se usa\s*\n)(.*?)(?=^## |\Z)", texto or "")
+    if not m:
+        return texto
+    cuerpo = m.group(2)
+    lineas = [ln.strip() for b in _BLOQUE.findall(cuerpo) for ln in b.splitlines() if ln.strip()]
+    if not lineas or "(deducido" in cuerpo:
+        return texto
+    en_readme = {ln.strip() for ln in (readme or "").splitlines()}
+    if sum(ln in en_readme for ln in lineas) / len(lineas) >= 0.7:
+        return texto
+    nuevo = cuerpo.rstrip() + "\n(deducido: el ejemplo no aparece tal cual en el README)\n\n"
+    return texto[:m.start(2)] + nuevo + texto[m.end(2):]
 
 
 def secciones_validas(texto: str) -> bool:
