@@ -2651,6 +2651,42 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         agente = next(p for p in pasos if p.get("name") == "Ejecutar el agente")
         self.assertIn("renovar_notas", agente["if"])                         # o renueva o estudia, nunca ambos
 
+    def test_marca_deducido_carpetas_y_archivos_que_no_existen_en_el_repo(self):
+        import contexto
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Path(tmp) / "repo"
+            for d in ("docs", "paquete/nucleo", "tests"):
+                (r / d).mkdir(parents=True)
+            (r / "cleanup.py").write_text("x = 1\n")
+            (r / "paquete" / "nucleo" / "__init__.py").write_text("")
+            nombres = contexto.extraer_contexto(r)["nombres"]
+        self.assertIn("./cleanup.py", nombres)
+        self.assertIn("paquete/nucleo", nombres)
+        nota = ("## Qué problema resuelve\nalgo largo suficiente\n\n## Cómo se usa\nalgo largo suficiente\n\n"
+                "## Cómo está organizado\n"
+                "- **docs/**: documentación.\n"
+                "- **paquete/nucleo/**: lógica principal.\n"
+                "- **scripts**: `cleanup.py` y `benchmarks.py` para mantenimiento.\n"      # scripts/ no existe; cleanup.py está en la raíz
+                "- **CLI**: usa `paquete.cli` y la clase `Selector`.\n"                     # nombres de código: no se tocan
+                "- **inventada/**: nada.\n\n"
+                "## Qué se puede aprender\nalgo largo suficiente\n")
+        out = contexto.marcar_organizacion(nota, nombres)
+        lineas = {ln.split("**")[1]: ln for ln in out.splitlines() if ln.startswith("- **")}
+        self.assertNotIn("deducido", lineas["docs/"])
+        self.assertNotIn("deducido", lineas["paquete/nucleo/"])
+        self.assertIn("(deducido: no aparece en el repositorio)", lineas["scripts"])
+        self.assertIn("(deducido: no aparece en el repositorio)", lineas["inventada/"])
+        self.assertNotIn("deducido", lineas["CLI"])
+        self.assertTrue(contexto.secciones_validas(out))
+        self.assertEqual(contexto.marcar_organizacion(nota, []), nota)                # sin datos del repo: no inventa marcas
+
+    def test_las_direcciones_dentro_de_un_bloque_de_codigo_se_conservan(self):
+        import contexto
+        out = contexto.sanear_salida("Mira https://malo.test/x y:\n```bash\nscrapling get https://ejemplo.test/p -o a.html\n```\n")
+        self.assertNotIn("malo.test", out)
+        self.assertIn("[enlace omitido]", out)
+        self.assertIn("scrapling get https://ejemplo.test/p -o a.html", out)
+
     def test_ping_modelo_sin_configurar_avisa_que_se_usaran_plantillas(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "OLLAMA"))}
         with tempfile.TemporaryDirectory() as d:

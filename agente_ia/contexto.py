@@ -8,6 +8,7 @@ TODO lo que sale de aquí viene de un repositorio ajeno: es DATO, nunca instrucc
 from __future__ import annotations
 
 import ast
+import os
 import re
 import secrets
 from pathlib import Path
@@ -131,10 +132,24 @@ def primer_ejemplo(readme: str) -> str:
     return ""
 
 
+def _nombres(root: Path, tope: int = 6000) -> list[str]:
+    """Todos los nombres de archivos y carpetas del repo (y sus rutas relativas): sirven para comprobar lo que la nota afirma."""
+    out: set[str] = set()
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in IGNORAR and not os.path.islink(os.path.join(dirpath, d))]
+        rel = os.path.relpath(dirpath, root)
+        for n in dirs + files:
+            out.add(n)
+            out.add(f"./{n}" if rel == "." else f"{rel}/{n}")        # «./x» = está en la raíz del repo
+        if len(out) >= tope:
+            break
+    return sorted(out)[:tope]
+
+
 def extraer_contexto(root: Path) -> dict:
     rd = _readme(root)
     return {"readme": rd, "ejemplo_readme": primer_ejemplo(rd), "estructura": _estructura(root),
-            "entradas": _entradas(root), "api": _api(root)}
+            "entradas": _entradas(root), "api": _api(root), "nombres": _nombres(root)}
 
 
 # ---------------------------------------------------------------- mensajes para el modelo
@@ -178,7 +193,9 @@ def mensajes(nombre: str, contexto: dict, analisis: dict) -> list[dict]:
 def sanear_salida(texto: str, limite: int = 3500) -> str:
     t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", texto or "")              # imágenes
     t = re.sub(r"\[([^\]]+)\]\((?:https?:|ftp:|mailto:|data:|javascript:)[^)]*\)", r"\1", t)   # enlaces → solo el texto
-    t = re.sub(r"https?://\S+", "[enlace omitido]", t)
+    # fuera de los bloques de código las direcciones se omiten; dentro se conservan (así el ejemplo sigue siendo el del README)
+    partes = re.split(r"(```.*?```)", t, flags=re.S)
+    t = "".join(p if p.startswith("```") else re.sub(r"https?://\S+", "[enlace omitido]", p) for p in partes)
     t = _COMENTARIO_HTML.sub("", t)
     t = _ETIQUETAS.sub("", t)
     t = _INVISIBLES.sub("", t)
@@ -202,6 +219,35 @@ def marcar_ejemplo(texto: str, readme: str) -> str:
         return texto
     nuevo = cuerpo.rstrip() + "\n(deducido: el ejemplo no aparece tal cual en el README)\n\n"
     return texto[:m.start(2)] + nuevo + texto[m.end(2):]
+
+
+_EXT = r"(?:py|md|toml|txt|ya?ml|json|cfg|ini|sh|rst|lock|cff)"
+_CARPETA_EN_NEGRITA = re.compile(r"^\s*[-*]\s+\*\*([a-z0-9_.\-]+(?:/[a-z0-9_.\-]+)*)/?\*\*")
+_RUTA = re.compile(rf"(?:\*\*|`)([\w.\-/]+?(?:/|\.{_EXT}))(?:\*\*|`)")
+
+
+def marcar_organizacion(texto: str, nombres) -> str:
+    """Comprobación mecánica: cada carpeta o archivo que «Cómo está organizado» nombra debe existir en el repo.
+    Si no existe, esa línea se marca como deducida. Solo se miran rutas (con «/» al final o extensión conocida):
+    los nombres de clases y funciones no se tocan."""
+    existentes = set(nombres or [])
+    m = re.search(r"(?ms)^(## Cómo está organizado\s*\n)(.*?)(?=^## |\Z)", texto or "")
+    if not existentes or not m:
+        return texto
+    nuevas = []
+    for ln in m.group(2).split("\n"):
+        faltan = [t for t in _RUTA.findall(ln)
+                  if t.strip("/") not in existentes and f"./{t.strip('/')}" not in existentes
+                  and t.strip("/").rsplit("/", 1)[-1] not in existentes]
+        nb = _CARPETA_EN_NEGRITA.match(ln)           # «- **scripts/**: …» afirma una carpeta de primer nivel (o su ruta)
+        if nb:
+            t = nb.group(1)
+            if t not in existentes and f"./{t}" not in existentes:
+                faltan.append(t)
+        if faltan and "(deducido" not in ln:
+            ln = ln.rstrip() + " (deducido: no aparece en el repositorio)"
+        nuevas.append(ln)
+    return texto[:m.start(2)] + "\n".join(nuevas) + texto[m.end(2):]
 
 
 def formato_nuevo(texto: str) -> bool:

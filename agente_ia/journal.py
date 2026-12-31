@@ -30,6 +30,7 @@ def build_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
             limpio = ctxmod.sanear_salida(crudo)
             if ctxmod.secciones_validas(limpio):
                 texto = ctxmod.marcar_ejemplo(limpio, contexto.get("readme", ""))
+                texto = ctxmod.marcar_organizacion(texto, contexto.get("nombres"))
                 origen = f"modelo ({llm.ultimo_modelo}); {ctxmod.LEYENDA_DEDUCIDO}"
             else:
                 origen = "plantilla de respaldo (el modelo no respetó el formato)"
