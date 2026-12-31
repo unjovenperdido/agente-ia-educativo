@@ -2216,11 +2216,12 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         import journal
         repo = {"full_name": "a/b", "stars": 1, "license": "MIT", "score": 1}
         analisis = {"stats": {"archivos_py": 1, "funciones": 2}, "patrones": [], "calidad": 50, "malas_practicas": {}}
-        sin = journal.write_repo_note(Config(llm_base_url=None, ollama_model=None), repo, analisis, [], [])
-        self.assertIn("Redacción del resumen: plantilla de respaldo", sin)
-        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="mi-modelo")
-        with mock.patch("urllib.request.urlopen", return_value=self._resp("explicación del modelo")):
-            con = journal.write_repo_note(cfg, repo, analisis, [], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            sin = journal.write_repo_note(make_cfg(tmp, llm_base_url=None, ollama_model=None), repo, analisis, [], [])
+            self.assertIn("Redacción del resumen: plantilla de respaldo", sin)
+            cfg = make_cfg(tmp, llm_base_url="https://api.ejemplo.test/v1", llm_model="mi-modelo")
+            with mock.patch("urllib.request.urlopen", return_value=self._resp("explicación del modelo")):
+                con = journal.write_repo_note(cfg, repo, analisis, [], [])
         self.assertIn("Redacción del resumen: modelo (mi-modelo)", con)
         self.assertIn("explicación del modelo", con)
 
