@@ -1141,3 +1141,24 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-31 23:01:06,769 INFO Modelo: 0 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado
 2026-12-31 23:01:11,774 INFO Modelo: 0 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado
 2026-12-31 23:01:11,775 INFO Agente detenido limpiamente en el ciclo 518
+2026-12-31 23:03:53,172 INFO Reencolados tras reinicio: 0
+2026-12-31 23:03:53,172 INFO === Ciclo 519 (modo real) ===
+2026-12-31 23:03:53,437 INFO Cola: +0 repos nuevos para 'python sqlalchemy' (pág. 7)
+2026-12-31 23:03:53,946 INFO Modelo: 0 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado
+2026-12-31 23:03:58,952 INFO === Ciclo 520 (modo real) ===
+2026-12-31 23:03:59,175 INFO Cola: +0 repos nuevos para 'python pytest' (pág. 8)
+2026-12-31 23:03:59,526 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:03:59,862 INFO [escuela] maximo -> OK
+2026-12-31 23:04:00,157 INFO [escuela] invertir -> OK
+2026-12-31 23:04:00,157 INFO Escuela: {'practicados': [('maximo', True), ('invertir', True)], 'nivel': 2, 'resueltos': 4, 'total': 16}
+2026-12-31 23:04:05,164 INFO === Ciclo 521 (modo real) ===
+2026-12-31 23:04:05,395 INFO Cola: +0 repos nuevos para 'python tox' (pág. 2)
+2026-12-31 23:04:05,411 INFO Modelo: 3 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:04:10,418 INFO === Ciclo 522 (modo real) ===
+2026-12-31 23:04:10,675 INFO Cola: +0 repos nuevos para 'python click' (pág. 4)
+2026-12-31 23:04:11,121 INFO Modelo: 3 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:04:16,128 INFO === Ciclo 523 (modo real) ===
+2026-12-31 23:04:16,337 INFO Cola: +0 repos nuevos para 'python apscheduler' (pág. 2)
+2026-12-31 23:04:16,353 INFO Modelo: 3 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:04:21,360 INFO Modelo: 3 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 23:04:21,360 INFO Agente detenido limpiamente en el ciclo 523

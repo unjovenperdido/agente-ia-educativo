@@ -1,8 +1,8 @@
 # Manual aprendido por el agente
 
-El agente ha aprendido que la mayoría de los repos presentan problemas de complejidad ciclomática y de seguridad, con errores recurrentes en importaciones y dependencias que suelen requerir stubs o instalaciones manuales. Ha descubierto que las pruebas automatizadas (pytest y unittest) son menos efectivas que los “import_smoke” y “compileall”, y que la falta de pruebas es un patrón frecuente. Además, ha identificado que los proyectos con alta calidad (p. ej. python‑uv, robs_awesome_python_template) suelen tener estructuras claras y buenas prácticas, mientras que los repos con bajo rendimiento presentan bucles infinitos o tiempos de espera excesivos. Finalmente, ha visto que los temas más productivos (CLI, Typer, Streamlit, pytest, SQLAlchemy) generan mayor rendimiento en las búsquedas, lo que indica áreas donde el agente puede enfocarse para mejorar la calidad del código.
+El agente ha aprendido a identificar y clasificar errores comunes en repositorios Python, como complejidad ciclomática, problemas de seguridad y dependencias faltantes. Ha desarrollado estrategias de prueba efectivas, priorizando `import_smoke` y `compileall`, y ha aprendido a usar stubs cuando las dependencias externas no están disponibles. Además, ha descubierto que ciertos temas (por ejemplo, `python mcp`, `python cli tool` y `python typer`) generan mayor rendimiento en las búsquedas, lo que indica áreas de mayor productividad. Finalmente, ha identificado repositorios de alta calidad, como `python-uv` y `robs_awesome_python_template`, como ejemplos de buenas prácticas que pueden servir de referencia.
 
-Generado: 2026-12-31 17:14 UTC · Ciclo 509 · Repos estudiados: 489
+Generado: 2026-12-31 23:03 UTC · Ciclo 519 · Repos estudiados: 489
 
 ## Reglas que se repiten (errores y correcciones)
 - **complejidad** (298 veces): Función con complejidad ciclomática 102: difícil de probar y mantener.
@@ -26,14 +26,14 @@ Generado: 2026-12-31 17:14 UTC · Ciclo 509 · Repos estudiados: 489
 - `unittest+stub`: 0/35 (fuerza 1.0)
 
 ## Temas más productivos
-- python mcp (curiosidad): rendimiento 4.18 por búsqueda (15 búsquedas)
-- python cli tool (semilla): rendimiento 4.09 por búsqueda (10 búsquedas)
-- python typer (curiosidad): rendimiento 3.96 por búsqueda (10 búsquedas)
-- python streamlit (curiosidad): rendimiento 3.68 por búsqueda (4 búsquedas)
-- python pytest (curiosidad): rendimiento 3.66 por búsqueda (7 búsquedas)
-- python sqlalchemy (curiosidad): rendimiento 3.62 por búsqueda (6 búsquedas)
-- python whisper (curiosidad): rendimiento 3.47 por búsqueda (4 búsquedas)
-- python rich (curiosidad): rendimiento 3.45 por búsqueda (4 búsquedas)
+- python mcp (curiosidad): rendimiento 3.92 por búsqueda (16 búsquedas)
+- python cli tool (semilla): rendimiento 3.72 por búsqueda (11 búsquedas)
+- python typer (curiosidad): rendimiento 3.60 por búsqueda (11 búsquedas)
+- python selenium (curiosidad): rendimiento 3.40 por búsqueda (6 búsquedas)
+- python pytest (curiosidad): rendimiento 3.20 por búsqueda (8 búsquedas)
+- python sqlalchemy (curiosidad): rendimiento 3.10 por búsqueda (7 búsquedas)
+- python click (curiosidad): rendimiento 3.02 por búsqueda (3 búsquedas)
+- python textual (curiosidad): rendimiento 3.01 por búsqueda (5 búsquedas)
 
 ## Repos con mejor calidad medida
 - a5chin/python-uv: 100.0/100

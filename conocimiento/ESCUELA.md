@@ -1,11 +1,11 @@
 # Escuela de programación
 
-Nivel desbloqueado: 1 · resueltos: 2/16
+Nivel desbloqueado: 2 · resueltos: 4/16
 
 - N1 Doble: ✅ (sesiones: 1)
 - N1 Par o impar: ✅ (sesiones: 1)
-- N1 Máximo sin max(): ⬜ (sesiones: 0)
-- N1 Invertir texto: ⬜ (sesiones: 0)
+- N1 Máximo sin max(): ✅ (sesiones: 1)
+- N1 Invertir texto: ✅ (sesiones: 1)
 - N2 Contar vocales: ⬜ (sesiones: 0)
 - N2 FizzBuzz: ⬜ (sesiones: 0)
 - N2 Palíndromo: ⬜ (sesiones: 0)
