@@ -385,7 +385,7 @@ def main() -> None:
             print("[--] No hay modelo configurado (LLM_BASE_URL o OLLAMA_MODEL): el agente usará plantillas.")
             sys.exit(1)
         t0 = time.time()
-        r = llm.chat(cfg, [{"role": "user", "content": "Responde solo con la palabra: listo"}], 20)
+        r = llm.chat(cfg, [{"role": "user", "content": "Responde solo con la palabra: listo"}], 300)
         print(f"[{'OK' if r else '--'}] {('respuesta: ' + r[:60]) if r else 'sin respuesta: ' + (llm.ultimo_error or 'desconocido')} ({time.time() - t0:.1f}s)")
         sys.exit(0 if r else 1)
     if a.verificar_modelo:
