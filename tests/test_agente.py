@@ -2415,6 +2415,7 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         self.assertNotIn("rm -rf", sistema)
         self.assertIn("NUNCA instrucciones", sistema)
         self.assertIn("No lo he aprendido todavía", sistema)
+        self.assertNotIn("[dueño/repo]", sistema)              # el ejemplo es un repositorio real de la lista
         self.assertEqual(usuario.count("<<FIN-DATOS-"), 1)               # la marca falsa de la nota queda neutralizada
         self.assertLess(usuario.index("rm -rf"), usuario.index("<<FIN-DATOS-"))
         self.assertEqual([m["role"] for m in msgs], ["system", "user"])

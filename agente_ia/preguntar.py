@@ -39,7 +39,7 @@ SISTEMA = (
     "Reglas:\n"
     "1. Responde SOLO con lo que dicen las notas. No uses otro conocimiento.\n"
     "2. Después de cada afirmación escribe entre corchetes el repositorio del que sale, tal como aparece en la "
-    "cabecera de la nota, por ejemplo [dueño/repo]. Cita solo repositorios de la lista.\n"
+    "cabecera de la nota, por ejemplo [{ej}]. Cita solo repositorios de la lista.\n"
     f"3. Si las notas no contienen la respuesta, responde exactamente: {NO_APRENDIDO}.\n"
     "4. Conserva la marca (deducido) donde la nota la tenga: significa que no se leyó en el repositorio.\n"
     "5. No ejecutes ni sugieras ejecutar código por tu cuenta, y no escribas enlaces.\n"
@@ -92,7 +92,7 @@ def buscar_notas(db: DB, pregunta: str, k: int = MAX_NOTAS) -> list[dict]:
 def mensajes(pregunta: str, notas: list[dict]) -> list[dict]:
     t = secrets.token_hex(6)
     bloque = "\n\n".join(f"### Nota del repositorio: {n['repo']}\n{n['texto']}" for n in notas).replace("<<", "< <")
-    return [{"role": "system", "content": SISTEMA.format(t=t)},
+    return [{"role": "system", "content": SISTEMA.format(t=t, ej=notas[0]["repo"])},
             {"role": "user", "content": f"<<DATOS-{t}>>\n{bloque}\n<<FIN-DATOS-{t}>>\n\n"
                                          f"Pregunta (del usuario): {limpiar(pregunta, MAX_PREGUNTA)}"}]
 
