@@ -4,23 +4,31 @@ from __future__ import annotations
 from datetime import datetime
 
 from config import Config
+import contexto as ctxmod
 import llm
-from llm import explain
 
 
 def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], lessons,
-                    related: list[dict] | None = None) -> str:
+                    related: list[dict] | None = None, contexto: dict | None = None) -> str:
+    """Nota de estudio: qué problema resuelve el repo, cómo se usa, cómo está organizado y qué se aprende.
+    Se redacta con el README y el código (datos ajenos: nunca instrucciones). Sin modelo, o si el modelo no
+    respeta el formato, se usa una plantilla hecha con los mismos datos y se dice."""
     name = repo["full_name"]
-    fallback = (f"Este repositorio tiene {analysis['stats'].get('archivos_py', 0)} archivos Python y "
-                f"{analysis['stats'].get('funciones', 0)} funciones. "
-                f"Patrones detectados: {', '.join(analysis['patrones']) or 'ninguno destacable'}.")
-    antes = llm.USO["ok"]
-    resumen = explain(cfg, f"Explica didácticamente en español este análisis de un repo: {analysis}", fallback)
-    origen = f"modelo ({llm.ultimo_modelo})" if llm.USO["ok"] > antes else "plantilla de respaldo (sin modelo o el modelo falló)"
+    contexto = contexto or {}
+    texto, origen = None, "plantilla de respaldo (sin modelo o el modelo falló)"
+    if llm.available(cfg):
+        crudo = llm.chat(cfg, ctxmod.mensajes(name, contexto, analysis), 900)
+        if crudo:
+            limpio = ctxmod.sanear_salida(crudo)
+            if ctxmod.secciones_validas(limpio):
+                texto, origen = limpio, f"modelo ({llm.ultimo_modelo})"
+            else:
+                origen = "plantilla de respaldo (el modelo no respetó el formato)"
+    resumen = texto or ctxmod.respaldo(contexto, analysis)
 
     L = [f"# {name}", "", f"- Estrellas: {repo['stars']} · Licencia: {repo['license']} · Puntuación: {repo['score']}",
          f"- Calidad medida (docs, tipos, tests): {analysis['calidad']}/100", f"- Redacción del resumen: {origen}", "",
-         "## Qué hace y cómo está hecho", resumen, "", "## Patrones y técnicas"]
+         resumen, "", "## Patrones y técnicas"]
     L += [f"- {p}" for p in analysis["patrones"]] or ["- (ninguno detectado)"]
     L += ["", "## Errores comunes encontrados"]
     L += [f"- {k}: {v} vez/veces" for k, v in analysis["malas_practicas"].items()] or ["- Ninguno detectado"]
