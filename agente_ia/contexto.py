@@ -204,6 +204,11 @@ def marcar_ejemplo(texto: str, readme: str) -> str:
     return texto[:m.start(2)] + nuevo + texto[m.end(2):]
 
 
+def formato_nuevo(texto: str) -> bool:
+    """¿La nota ya trae las cuatro secciones? (las notas antiguas explicaban el informe de métricas)"""
+    return all(f"## {s}" in (texto or "") for s in SECCIONES)
+
+
 def secciones_validas(texto: str) -> bool:
     """Las cuatro secciones, una vez cada una y en el orden pedido; sin otros títulos de nivel 2."""
     titulos = re.findall(r"(?m)^##\s+(.+?)\s*$", texto or "")
