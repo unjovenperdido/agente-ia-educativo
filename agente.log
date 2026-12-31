@@ -1049,3 +1049,11 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-30 05:07:01,410 INFO === Ciclo 492 (modo real) ===
 2026-12-30 05:07:07,191 INFO Dependencias instaladas: 6
 2026-12-30 05:08:49,997 INFO Agente detenido limpiamente en el ciclo 492
+2026-12-31 08:21:18,526 INFO Reencolados tras reinicio: 0
+2026-12-31 08:21:18,526 INFO === Ciclo 493 (modo real) ===
+2026-12-31 08:21:25,246 INFO Dependencias instaladas: 14
+2026-12-31 08:21:26,899 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 08:21:31,903 INFO === Ciclo 494 (modo real) ===
+2026-12-31 08:21:33,510 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 08:21:38,514 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 08:21:38,515 INFO Agente detenido limpiamente en el ciclo 494

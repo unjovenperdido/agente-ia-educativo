@@ -1,14 +1,14 @@
 # Estado del agente
 
-Actualizado: 2026-12-30 05:08 UTC · Ciclo actual: 491
+Actualizado: 2026-12-31 08:21 UTC · Ciclo actual: 493
 
 ## Repositorios
-- done: 485
+- done: 487
 - failed: 1
-- pending: 4
+- pending: 2
 
 ## Estrategias de prueba (éxitos / intentos)
-- `import_smoke`: 370 / 477
+- `import_smoke`: 372 / 479
 - `compileall`: 128 / 137
 - `pytest`: 17 / 109
 - `unittest`: 2 / 96
@@ -17,7 +17,7 @@ Actualizado: 2026-12-30 05:08 UTC · Ciclo actual: 491
 - `unittest+stub`: 0 / 35
 
 ## Lecciones por categoría
-- exito: 519
+- exito: 521
 - complejidad: 296
 - seguridad_codigo: 164
 - desconocido: 93
@@ -32,12 +32,12 @@ Actualizado: 2026-12-30 05:08 UTC · Ciclo actual: 491
 - error_agente: 1
 
 ## Eficiencia
-- Tiempo medio por ciclo: 70.4s (sandbox: 1.2s)
+- Tiempo medio por ciclo: 70.1s (sandbox: 1.2s)
 - Disco usado (máx.): 15.5 MB · Peticiones a GitHub (sesión máx.): 12
-- Exploración actual (epsilon): 0.17
+- Exploración actual (epsilon): 0.15
 
 ## Temas (búsquedas · rendimiento por búsqueda)
-- python typer (curiosidad): 6 búsquedas · 6.15
+- python typer (curiosidad): 6 búsquedas · 6.38
 - python mcp (curiosidad): 12 búsquedas · 5.23
 - python cli tool (semilla): 8 búsquedas · 5.12
 - python sqlalchemy (curiosidad): 5 búsquedas · 4.34
@@ -51,8 +51,8 @@ Actualizado: 2026-12-30 05:08 UTC · Ciclo actual: 491
 - stub-pytz: 1 éxitos / 1 usos (en observación)
 
 ## Últimos repos estudiados
+- jkasdbt/AndroidPE (puntuación 62.77, calidad 20.0)
+- suned/stateless (puntuación 63.24, calidad 76.4)
 - ente0/hashCrack (puntuación 65.66, calidad 59.0)
 - Synpath-ai/synpath (puntuación 72.2, calidad 61.2)
 - kamalfarahani/katharos (puntuación 73.01, calidad 58.5)
-- healthchainai/HealthChain (puntuación 73.62, calidad 76.3)
-- wyfo/apischema (puntuación 73.65, calidad 59.9)
