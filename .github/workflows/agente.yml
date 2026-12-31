@@ -11,6 +11,9 @@ on:
       ciclos:
         description: "Ciclos a ejecutar en esta sesión"
         default: "20"
+      solo_probar:
+        description: "Solo probar el modelo (1 llamada) y no ejecutar ciclos: true / false"
+        default: "false"
 
 # Nunca dos ejecuciones a la vez: protege la base de datos de estado
 concurrency:
@@ -18,7 +21,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  probar:
+    # Una sola llamada al modelo en la nube (si está configurado). No ejecuta código ajeno.
+    # Si el modelo no responde (clave, URL, modelo o cupo), el resto no arranca: así no se gastan ciclos en plantillas.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probar el modelo (--ping-modelo)
+        env:
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          AGENTE_HOME: ${{ runner.temp }}/ping
+        run: |
+          echo "### Prueba del modelo" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$LLM_BASE_URL" ]; then
+            echo "Sin modelo en la nube configurado (LLM_BASE_URL vacío): se usará Ollama o las plantillas." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif python agente_ia/agent.py --ping-modelo > "$RUNNER_TEMP/ping.txt" 2>&1; then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/ping.txt"
+          else
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/ping.txt"
+            exit 1
+          fi
+
   estudiar:
+    needs: probar
+    if: ${{ github.event.inputs.solo_probar != 'true' }}
     # AQUÍ SE EJECUTA CÓDIGO AJENO: este job solo tiene permisos de lectura y no hace push.
     runs-on: ubuntu-latest
     timeout-minutes: 120

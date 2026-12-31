@@ -47,9 +47,15 @@ def _post(req: urllib.request.Request, cfg: Config) -> dict:
                 ultimo_error = ""
                 return json.load(r)
         except urllib.error.HTTPError as e:
+            cuerpo = ""
+            try:
+                cuerpo = e.read(300).decode("utf-8", "replace") if hasattr(e, "read") and e.fp is not None else ""
+            except Exception:
+                pass
+            detalle = re.sub(r"\s+", " ", re.sub(r"(?i)(bearer\s+)\S+|(api[_-]?key[\"'=: ]+)\S+", r"\1\2[oculto]", cuerpo))[:160]
             ultimo_error = {429: "límite de uso del proveedor (429): espera un poco o usa otro modelo",
                             401: "clave rechazada (401)", 403: "acceso denegado (403)", 404: "URL o modelo no encontrado (404)"
-                            }.get(e.code, f"el servidor respondió {e.code}")
+                            }.get(e.code, f"el servidor respondió {e.code}") + (f" · {detalle}" if detalle and e.code in (400, 403, 404) else "")
             if e.code in REINTENTABLES and intento < cfg.llm_reintentos:
                 _dormir(_espera(e.headers.get("Retry-After") if e.headers else None, intento, cfg.llm_espera_max_s))
                 continue
@@ -67,7 +73,9 @@ def available(cfg: Config) -> bool:
 
 
 def _headers(cfg: Config) -> dict:
-    h = {"Content-Type": "application/json"}
+    # Algunos proveedores (detrás de Cloudflare) rechazan con 403 el User-Agent por defecto de Python
+    h = {"Content-Type": "application/json", "User-Agent": "agente-ia-educativo/1.0 (+https://github.com/unjovenperdido/agente-ia-educativo)",
+         "Accept": "application/json"}
     if cfg.llm_api_key:
         h["Authorization"] = "Bearer " + cfg.llm_api_key
     return h
