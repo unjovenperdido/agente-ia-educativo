@@ -2179,6 +2179,32 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         self.assertIn("1010", self.llm.ultimo_error)
         self.assertNotIn("SECRETA-123", self.llm.ultimo_error)
 
+    def test_modelo_de_razonamiento_sin_tokens_reintenta_con_mas_y_explica_el_fallo(self):
+        cfg = Config(llm_base_url="https://api.groq.com/openai/v1", llm_model="openai/gpt-oss-20b", llm_api_key="k", llm_reintentos=0)
+
+        def r(contenido, motivo):
+            x = mock.MagicMock()
+            x.__enter__.return_value = x
+            x.read.return_value = json.dumps({"choices": [{"message": {"content": contenido}, "finish_reason": motivo}]}).encode()
+            return x
+        cuerpos = []
+
+        def falso(req, timeout=None):
+            cuerpos.append(json.loads(req.data))
+            return r("", "length") if len(cuerpos) == 1 else r("listo", "stop")
+        with mock.patch("urllib.request.urlopen", falso):
+            self.assertEqual(self.llm.chat(cfg, [{"role": "user", "content": "hola"}], 20), "listo")
+        self.assertEqual([c["max_tokens"] for c in cuerpos], [20, 80])        # reintento con más margen
+        self.assertEqual(cuerpos[0]["reasoning_effort"], "low")               # esfuerzo bajo por defecto en gpt-oss de Groq
+        with mock.patch("urllib.request.urlopen", lambda req, timeout=None: r("", "length")):
+            self.assertIsNone(self.llm.chat(cfg, [{"role": "user", "content": "hola"}], 20))
+        self.assertIn("razonando", self.llm.ultimo_error)
+        otro = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="gpt-oss-20b", llm_api_key="k")
+        cuerpos.clear()
+        with mock.patch("urllib.request.urlopen", lambda req, timeout=None: (cuerpos.append(json.loads(req.data)), r("ok", "stop"))[1]):
+            self.llm.chat(otro, [{"role": "user", "content": "hola"}], 20)
+        self.assertNotIn("reasoning_effort", cuerpos[0])                      # no se manda a proveedores que no lo conocen
+
     def test_complete_reintenta_ante_429_del_nivel_gratuito(self):
         cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="m", llm_reintentos=2)
         e429 = urllib.error.HTTPError("u", 429, "limite", {"Retry-After": "1"}, None)
@@ -2190,11 +2216,12 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         import journal
         repo = {"full_name": "a/b", "stars": 1, "license": "MIT", "score": 1}
         analisis = {"stats": {"archivos_py": 1, "funciones": 2}, "patrones": [], "calidad": 50, "malas_practicas": {}}
-        sin = journal.write_repo_note(Config(llm_base_url=None, ollama_model=None), repo, analisis, [], [])
-        self.assertIn("Redacción del resumen: plantilla de respaldo", sin)
-        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="mi-modelo")
-        with mock.patch("urllib.request.urlopen", return_value=self._resp("explicación del modelo")):
-            con = journal.write_repo_note(cfg, repo, analisis, [], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            sin = journal.write_repo_note(make_cfg(tmp, llm_base_url=None, ollama_model=None), repo, analisis, [], [])
+            self.assertIn("Redacción del resumen: plantilla de respaldo", sin)
+            cfg = make_cfg(tmp, llm_base_url="https://api.ejemplo.test/v1", llm_model="mi-modelo")
+            with mock.patch("urllib.request.urlopen", return_value=self._resp("explicación del modelo")):
+                con = journal.write_repo_note(cfg, repo, analisis, [], [])
         self.assertIn("Redacción del resumen: modelo (mi-modelo)", con)
         self.assertIn("explicación del modelo", con)
 

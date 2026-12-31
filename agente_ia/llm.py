@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 import urllib.error
@@ -94,16 +95,33 @@ def _a_ollama(m: dict) -> dict:
 def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str | None = None) -> str | None:
     """Conversación con historial (system/user/assistant). None si no hay modelo o falla.
     `modelo` sustituye al modelo por defecto (lo usa el enrutador para el nivel capaz)."""
-    global ultimo_modelo
+    global ultimo_modelo, ultimo_error
+    ultimo_error = ""
     if not available(cfg):
         _contar("sin_modelo")
         return None
     try:
         if cfg.llm_base_url:
-            body = {"model": modelo or cfg.llm_model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
-            req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions",
-                                         data=json.dumps(body).encode(), headers=_headers(cfg))
-            text = _post(req, cfg)["choices"][0]["message"]["content"]
+            usado = modelo or cfg.llm_model
+            body = {"model": usado, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
+            esfuerzo = os.environ.get("LLM_REASONING_EFFORT", "").strip().lower()
+            if esfuerzo not in ("low", "medium", "high"):
+                esfuerzo = "low" if ("gpt-oss" in usado and "groq.com" in cfg.llm_base_url) else ""
+            if esfuerzo:
+                body["reasoning_effort"] = esfuerzo          # los modelos de razonamiento gastan tokens «pensando»
+            text, motivo = "", ""
+            for tokens in (max_tokens, min(4096, max_tokens * 4)):
+                body["max_tokens"] = tokens
+                req = urllib.request.Request(cfg.llm_base_url.rstrip("/") + "/chat/completions",
+                                             data=json.dumps(body).encode(), headers=_headers(cfg))
+                eleccion = _post(req, cfg)["choices"][0]
+                text = eleccion["message"].get("content") or ""
+                motivo = eleccion.get("finish_reason") or ""
+                if text.strip() or motivo != "length" or tokens >= 4096:
+                    break                                    # con respuesta, o sin remedio: no se insiste
+            if not text.strip():
+                ultimo_error = ("el modelo gastó todos los tokens razonando y no dejó respuesta" if motivo == "length"
+                                else f"el modelo devolvió una respuesta vacía (finish_reason={motivo or 'n/d'})")
         else:
             msgs = [_a_ollama(m) for m in messages]
             usado = modelo or cfg.ollama_model
@@ -122,7 +140,6 @@ def chat(cfg: Config, messages: list[dict], max_tokens: int = 700, modelo: str |
             _contar("fallo")
         return limpio
     except Exception as e:
-        global ultimo_error
         ultimo_error = ultimo_error or f"respuesta inesperada del modelo ({type(e).__name__})"
         _contar("fallo")
         return None
