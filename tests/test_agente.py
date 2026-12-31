@@ -2396,6 +2396,13 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
             with mock.patch("urllib.request.urlopen", return_value=self._resp("No lo he aprendido todavía.")):
                 self.assertEqual(preguntar.responder(cfg, db, "tipos genéricos typing"), "No lo he aprendido todavía.")
 
+    def test_palabras_comunes_de_las_secciones_no_mezclan_repositorios(self):
+        import preguntar
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._db_con_notas(tmp)
+            notas = preguntar.buscar_notas(db, "¿Cómo está organizado Poseidon y qué puedo aprender de él?")
+        self.assertEqual([n["repo"] for n in notas], ["faucetsdn/poseidon"])
+
     def test_las_notas_van_como_datos_en_la_pregunta_al_modelo(self):
         import preguntar
         with tempfile.TemporaryDirectory() as tmp:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import re
 import secrets
+import sys
 
 import llm
 from config import Config
@@ -46,8 +47,14 @@ SISTEMA = (
 )
 
 
+# Palabras de los títulos de las secciones: salen en todas las notas, no sirven para distinguir una de otra
+_TITULOS = {w for s in SECCIONES for w in re.findall(r"\w{3,}", s.lower())} | {
+    "problema", "resuelve", "resolver", "usa", "usar", "usarse", "organizado", "organiza", "aprender", "aprende",
+    "puedo", "puede", "puedes", "ejemplo", "funciona", "hace"}
+
+
 def _terminos(pregunta: str) -> list[str]:
-    palabras = [w for w in re.findall(r"\w{3,}", pregunta.lower()) if w not in _MUDAS]
+    palabras = [w for w in re.findall(r"\w{3,}", pregunta.lower()) if w not in _MUDAS and w not in _TITULOS]
     return list(dict.fromkeys(w[:5] if len(w) >= 6 else w for w in palabras))[:12]   # raíz corta: organiza ≈ organizado
 
 
@@ -73,6 +80,9 @@ def buscar_notas(db: DB, pregunta: str, k: int = MAX_NOTAS) -> list[dict]:
         n = sum(t in bajo for t in terminos) + sum(t in repo.lower() for t in terminos)
         if n >= minimo:
             puntuadas.append((n, f["rid"], repo, cuerpo))
+    nombrados = [x for x in puntuadas if any(t in x[2].lower() for t in terminos)]
+    if nombrados:                                    # si la pregunta nombra un repositorio, solo ese
+        puntuadas = nombrados
     puntuadas.sort(key=lambda x: -x[0])
     elegidas = puntuadas[:k]
     db.tocar([e[1] for e in elegidas])
@@ -117,6 +127,10 @@ def responder(cfg: Config, db: DB, pregunta: str) -> str:
                 return NO_APRENDIDO + "."
             if _valida(r, notas):
                 return r
+            ajenas = sorted(set(_CITA.findall(r)) - {n["repo"] for n in notas})
+            print("aviso: respuesta del modelo descartada ("
+                  + (f"cita repositorios que no se le dieron: {', '.join(ajenas)[:200]}" if ajenas else "sin citas")
+                  + ")", file=sys.stderr)
         return ("(El modelo no respondió con citas válidas: estos son extractos literales de las notas.)\n"
                 + _extractos(notas, _terminos(pregunta)))
     return _extractos(notas, _terminos(pregunta))
