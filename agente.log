@@ -1068,3 +1068,67 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-31 16:15:13,736 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
 2026-12-31 16:15:18,741 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
 2026-12-31 16:15:18,741 INFO Agente detenido limpiamente en el ciclo 496
+2026-12-31 17:13:09,268 INFO Reencolados tras reinicio: 0
+2026-12-31 17:13:09,268 INFO === Ciclo 497 (modo real) ===
+2026-12-31 17:13:09,492 INFO Cola: +0 repos nuevos para 'python cli tool' (pág. 9)
+2026-12-31 17:13:09,514 INFO Modelo: 0 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado
+2026-12-31 17:13:14,520 INFO === Ciclo 498 (modo real) ===
+2026-12-31 17:13:15,370 INFO Cola: +0 repos nuevos para 'python mcp' (pág. 3)
+2026-12-31 17:13:15,935 INFO Modelo: 0 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado
+2026-12-31 17:13:20,940 INFO === Ciclo 499 (modo real) ===
+2026-12-31 17:13:21,223 INFO Cola: +0 repos nuevos para 'python typer' (pág. 9)
+2026-12-31 17:13:21,244 INFO Modelo: 0 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado
+2026-12-31 17:13:26,250 INFO === Ciclo 500 (modo real) ===
+2026-12-31 17:13:26,532 INFO Cola: +0 repos nuevos para 'python mypy' (pág. 4)
+2026-12-31 17:13:26,985 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:13:27,094 INFO Sueño: olvidó 0 por desuso, 32 duplicados y 0 por tope; conserva 0 recuerdos de la persona (intocables); podó 0 salidas, 0 trazas y 0 lecciones antiguas.
+2026-12-31 17:13:32,100 INFO === Ciclo 501 (modo real) ===
+2026-12-31 17:13:32,438 INFO Cola: +0 repos nuevos para 'python sqlalchemy' (pág. 6)
+2026-12-31 17:13:32,992 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:13:37,998 INFO === Ciclo 502 (modo real) ===
+2026-12-31 17:13:38,957 INFO Cola: +0 repos nuevos para 'python mcp' (pág. 4)
+2026-12-31 17:13:38,976 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:13:43,982 INFO === Ciclo 503 (modo real) ===
+2026-12-31 17:13:44,270 INFO Cola: +0 repos nuevos para 'python utils' (pág. 4)
+2026-12-31 17:13:44,290 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:13:49,296 INFO === Ciclo 504 (modo real) ===
+2026-12-31 17:13:49,639 INFO Cola: +0 repos nuevos para 'python cli tool' (pág. 10)
+2026-12-31 17:13:50,241 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:13:55,247 INFO === Ciclo 505 (modo real) ===
+2026-12-31 17:13:55,601 INFO Cola: +0 repos nuevos para 'python pytest' (pág. 7)
+2026-12-31 17:13:55,638 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:00,644 INFO === Ciclo 506 (modo real) ===
+2026-12-31 17:14:00,843 INFO Cola: +0 repos nuevos para 'python selenium' (pág. 6)
+2026-12-31 17:14:00,863 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:05,869 INFO === Ciclo 507 (modo real) ===
+2026-12-31 17:14:06,081 INFO Cola: +0 repos nuevos para 'python typer' (pág. 10)
+2026-12-31 17:14:06,682 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:11,688 INFO === Ciclo 508 (modo real) ===
+2026-12-31 17:14:11,913 INFO Cola: +0 repos nuevos para 'web scraping python' (pág. 4)
+2026-12-31 17:14:11,932 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:16,938 INFO === Ciclo 509 (modo real) ===
+2026-12-31 17:14:17,555 INFO Cola: +0 repos nuevos para 'python mcp' (pág. 5)
+2026-12-31 17:14:17,574 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:22,579 INFO === Ciclo 510 (modo real) ===
+2026-12-31 17:14:22,770 INFO Cola: +0 repos nuevos para 'python textual' (pág. 5)
+2026-12-31 17:14:23,967 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:28,973 INFO === Ciclo 511 (modo real) ===
+2026-12-31 17:14:29,131 INFO Cola: +0 repos nuevos para 'python anyio' (pág. 2)
+2026-12-31 17:14:29,151 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:34,156 INFO === Ciclo 512 (modo real) ===
+2026-12-31 17:14:34,543 INFO Cola: +0 repos nuevos para 'python streamlit' (pág. 5)
+2026-12-31 17:14:34,564 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:39,570 INFO === Ciclo 513 (modo real) ===
+2026-12-31 17:14:40,406 INFO Cola: +0 repos nuevos para 'python cli tool' (pág. 1)
+2026-12-31 17:14:41,007 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:46,013 INFO === Ciclo 514 (modo real) ===
+2026-12-31 17:14:46,311 INFO Cola: +0 repos nuevos para 'python whisper' (pág. 5)
+2026-12-31 17:14:46,331 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:51,337 INFO === Ciclo 515 (modo real) ===
+2026-12-31 17:14:51,658 INFO Cola: +0 repos nuevos para 'python rich' (pág. 5)
+2026-12-31 17:14:51,678 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:14:56,684 INFO === Ciclo 516 (modo real) ===
+2026-12-31 17:14:57,570 INFO Cola: +0 repos nuevos para 'python mcp' (pág. 6)
+2026-12-31 17:14:58,177 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:15:03,183 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 17:15:03,183 INFO Agente detenido limpiamente en el ciclo 516
