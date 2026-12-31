@@ -2165,6 +2165,20 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         self.assertEqual(self.llm.USO["fallo"], 1)
         self.assertIn("clave rechazada", self.llm.resumen_uso())
 
+    def test_las_peticiones_llevan_user_agent_propio_y_el_403_muestra_el_motivo(self):
+        import io
+        cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="m", llm_api_key="SECRETA-123", llm_reintentos=0)
+        vistos = []
+
+        def falso(req, timeout=None):
+            vistos.append(req)
+            raise urllib.error.HTTPError("u", 403, "no", {}, io.BytesIO(b"error code: 1010 Bearer SECRETA-123"))
+        with mock.patch("urllib.request.urlopen", falso):
+            self.assertIsNone(self.llm.complete(cfg, "hola"))
+        self.assertIn("agente-ia-educativo", vistos[0].get_header("User-agent"))
+        self.assertIn("1010", self.llm.ultimo_error)
+        self.assertNotIn("SECRETA-123", self.llm.ultimo_error)
+
     def test_complete_reintenta_ante_429_del_nivel_gratuito(self):
         cfg = Config(llm_base_url="https://api.ejemplo.test/v1", llm_model="m", llm_reintentos=2)
         e429 = urllib.error.HTTPError("u", 429, "limite", {"Retry-After": "1"}, None)
