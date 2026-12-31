@@ -1,6 +1,6 @@
 # Estado del agente
 
-Actualizado: 2026-12-31 17:14 UTC · Ciclo actual: 515
+Actualizado: 2026-12-31 23:01 UTC · Ciclo actual: 517
 
 ## Repositorios
 - done: 489
@@ -31,16 +31,16 @@ Actualizado: 2026-12-31 17:14 UTC · Ciclo actual: 515
 - error_agente: 1
 
 ## Eficiencia
-- Tiempo medio por ciclo: 67.2s (sandbox: 1.1s)
+- Tiempo medio por ciclo: 66.9s (sandbox: 1.1s)
 - Disco usado (máx.): 15.5 MB · Peticiones a GitHub (sesión máx.): 20
 - Exploración actual (epsilon): 0.14
 
 ## Temas (búsquedas · rendimiento por búsqueda)
-- python typer (curiosidad): 10 búsquedas · 3.96
 - python mcp (curiosidad): 16 búsquedas · 3.92
 - python cli tool (semilla): 11 búsquedas · 3.72
 - python pytest (curiosidad): 7 búsquedas · 3.66
 - python sqlalchemy (curiosidad): 6 búsquedas · 3.62
+- python typer (curiosidad): 11 búsquedas · 3.60
 - python selenium (curiosidad): 6 búsquedas · 3.40
 - python click (curiosidad): 3 búsquedas · 3.02
 - python textual (curiosidad): 5 búsquedas · 3.01
