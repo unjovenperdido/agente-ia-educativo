@@ -20,7 +20,7 @@ de agentes locales. De él se adaptaron estas ideas, sin dependencias de pago:
 | Idea | Cómo está aquí |
 |---|---|
 | Orquestador que reparte el trabajo | `planner.py` decide en cada ciclo: explorar, estudiar, capacidades, resumen |
-| Memoria con recuperación local | `memory.py`: SQLite FTS5 + BM25. Pregunta con `--ask "..."` |
+| Memoria con recuperación local | `memory.py`: SQLite FTS5 + BM25. Pregunta con `--ask "..."` (`preguntar.py`: responde solo con las notas y cita el repositorio) |
 | Bucle de aprendizaje | Estrategias y temas se eligen con bandidos; `epsilon` se adapta a los resultados recientes |
 | Curiosidad | De los repos buenos deduce temas nuevos (`python <librería>`) |
 | Eficiencia como métrica | Tiempo, sandbox, disco y peticiones por ciclo en `STATUS.md` |
@@ -35,7 +35,9 @@ de agentes locales. De él se adaptaron estas ideas, sin dependencias de pago:
 
 ```bash
 python3 agente_ia/agent.py --doctor                          # qué puede hacer tu equipo
-python3 agente_ia/agent.py --ask "cómo manejar timeouts"     # consulta a su memoria
+python3 agente_ia/agent.py --ask "cómo se usa typing_inspect"  # responde solo con sus notas y cita el repositorio
+                                                              # (si no lo sabe: "No lo he aprendido todavía")
+# Desde Actions: "Agente educativo" → Run workflow → campo "pregunta" (solo responde, no estudia ni ejecuta código)
 python3 agente_ia/agent.py --bench                           # informe de progreso
 ```
 

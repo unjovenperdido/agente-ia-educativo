@@ -11,6 +11,9 @@ on:
       ciclos:
         description: "Ciclos a ejecutar en esta sesión"
         default: "20"
+      pregunta:
+        description: "Pregunta a las notas del agente (si la escribes, solo responde y no estudia): vacío = no"
+        default: ""
       solo_probar:
         description: "Solo probar el modelo (1 llamada) y no ejecutar ciclos: true / false"
         default: "false"
@@ -21,7 +24,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preguntar:
+    # Responde a una pregunta usando solo las notas guardadas en la rama "estado". NO ejecuta código ajeno.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.pregunta != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recuperar notas (rama "estado")
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: estado
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preguntar a las notas
+        env:
+          AGENTE_HOME: ${{ github.workspace }}/data
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          PREGUNTA: ${{ github.event.inputs.pregunta }}   # va en una variable, nunca dentro del script
+        run: |
+          python agente_ia/agent.py --ask "$PREGUNTA" > "$RUNNER_TEMP/respuesta.txt"
+          {
+            echo "### Pregunta"; echo
+            printf '%s\n' "$PREGUNTA" | sed 's/^/> /'; echo
+            echo "### Respuesta"; echo
+            cat "$RUNNER_TEMP/respuesta.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # En el registro se muestra con los comandos de Actions desactivados (el texto viene de notas ajenas)
+          T=$(openssl rand -hex 8)
+          echo "::stop-commands::$T"
+          cat "$RUNNER_TEMP/respuesta.txt"
+          echo "::$T::"
+
   probar:
+    if: ${{ github.event.inputs.pregunta == '' }}
     # Una sola llamada al modelo en la nube (si está configurado). No ejecuta código ajeno.
     # Si el modelo no responde (clave, URL, modelo o cupo), el resto no arranca: así no se gastan ciclos en plantillas.
     runs-on: ubuntu-latest
