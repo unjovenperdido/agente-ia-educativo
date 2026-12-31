@@ -35,6 +35,7 @@ from plugins import TOOLS, run_tools
 from skills import apply_skills, record_stub_win, retire_skill_file
 from topics import derive_topics, pick_topic, reward_for, seed
 from github_client import GitHubClient
+from contexto import extraer_contexto
 from journal import write_cycle, write_repo_note
 from aislamiento import MENSAJE
 from sandbox import aislamiento as sandbox_aislamiento, run as sandbox_run
@@ -243,7 +244,11 @@ def study_repo(cfg: Config, db: DB, gh: GitHubClient, log, cycle: int, repo) -> 
         # Memoria: ¿qué recuerdo de repos anteriores que se parezca a este?
         query = " ".join(analysis["patrones"] + list(analysis["malas_practicas"]) + [l["category"] for l in lessons])
         related = recall(db, query, k=3, exclude_ref=name)
-        note = write_repo_note(cfg, repo, analysis, experiments, lessons, related)
+        try:
+            contexto = extraer_contexto(dest)          # README, estructura y API del repo (datos ajenos)
+        except Exception:
+            contexto = {}
+        note = write_repo_note(cfg, repo, analysis, experiments, lessons, related, contexto)
         db.index("nota", name, note)
 
         # Aprendizaje: recompensa para el tema que originó este repo + temas nuevos por curiosidad
