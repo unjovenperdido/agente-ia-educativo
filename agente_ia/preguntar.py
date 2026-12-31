@@ -130,7 +130,7 @@ def responder(cfg: Config, db: DB, pregunta: str) -> str:
             ajenas = sorted(set(_CITA.findall(r)) - {n["repo"] for n in notas})
             print("aviso: respuesta del modelo descartada ("
                   + (f"cita repositorios que no se le dieron: {', '.join(ajenas)[:200]}" if ajenas else "sin citas")
-                  + ")", file=sys.stderr)
+                  + f"): {r[:400]!r}", file=sys.stderr)          # repr: una línea, sin comandos de Actions
         return ("(El modelo no respondió con citas válidas: estos son extractos literales de las notas.)\n"
                 + _extractos(notas, _terminos(pregunta)))
     return _extractos(notas, _terminos(pregunta))
