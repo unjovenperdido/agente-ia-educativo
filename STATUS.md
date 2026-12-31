@@ -1,14 +1,13 @@
 # Estado del agente
 
-Actualizado: 2026-12-31 08:21 UTC · Ciclo actual: 493
+Actualizado: 2026-12-31 16:15 UTC · Ciclo actual: 495
 
 ## Repositorios
-- done: 487
+- done: 489
 - failed: 1
-- pending: 2
 
 ## Estrategias de prueba (éxitos / intentos)
-- `import_smoke`: 372 / 479
+- `import_smoke`: 374 / 481
 - `compileall`: 128 / 137
 - `pytest`: 17 / 109
 - `unittest`: 2 / 96
@@ -17,9 +16,9 @@ Actualizado: 2026-12-31 08:21 UTC · Ciclo actual: 493
 - `unittest+stub`: 0 / 35
 
 ## Lecciones por categoría
-- exito: 521
-- complejidad: 296
-- seguridad_codigo: 164
+- exito: 523
+- complejidad: 298
+- seguridad_codigo: 165
 - desconocido: 93
 - correccion: 90
 - dependencias: 79
@@ -32,14 +31,14 @@ Actualizado: 2026-12-31 08:21 UTC · Ciclo actual: 493
 - error_agente: 1
 
 ## Eficiencia
-- Tiempo medio por ciclo: 70.1s (sandbox: 1.2s)
+- Tiempo medio por ciclo: 69.9s (sandbox: 1.2s)
 - Disco usado (máx.): 15.5 MB · Peticiones a GitHub (sesión máx.): 12
-- Exploración actual (epsilon): 0.15
+- Exploración actual (epsilon): 0.14
 
 ## Temas (búsquedas · rendimiento por búsqueda)
-- python typer (curiosidad): 6 búsquedas · 6.38
 - python mcp (curiosidad): 12 búsquedas · 5.23
 - python cli tool (semilla): 8 búsquedas · 5.12
+- python typer (curiosidad): 8 búsquedas · 4.95
 - python sqlalchemy (curiosidad): 5 búsquedas · 4.34
 - python pytest (curiosidad): 6 búsquedas · 4.27
 - python selenium (curiosidad): 5 búsquedas · 4.08
@@ -51,8 +50,8 @@ Actualizado: 2026-12-31 08:21 UTC · Ciclo actual: 493
 - stub-pytz: 1 éxitos / 1 usos (en observación)
 
 ## Últimos repos estudiados
+- faucetsdn/poseidon (puntuación 51.6, calidad 44.7)
+- ilevkivskyi/typing_inspect (puntuación 51.9, calidad 53.2)
 - jkasdbt/AndroidPE (puntuación 62.77, calidad 20.0)
 - suned/stateless (puntuación 63.24, calidad 76.4)
 - ente0/hashCrack (puntuación 65.66, calidad 59.0)
-- Synpath-ai/synpath (puntuación 72.2, calidad 61.2)
-- kamalfarahani/katharos (puntuación 73.01, calidad 58.5)

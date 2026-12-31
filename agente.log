@@ -1057,3 +1057,14 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-31 08:21:33,510 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
 2026-12-31 08:21:38,514 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
 2026-12-31 08:21:38,515 INFO Agente detenido limpiamente en el ciclo 494
+2026-12-31 16:14:55,181 INFO Reencolados tras reinicio: 0
+2026-12-31 16:14:55,181 INFO === Ciclo 495 (modo real) ===
+2026-12-31 16:14:55,596 INFO Cola: +0 repos nuevos para 'python typer' (pág. 7)
+2026-12-31 16:15:00,274 INFO Dependencias instaladas: 7
+2026-12-31 16:15:01,838 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 16:15:06,843 INFO === Ciclo 496 (modo real) ===
+2026-12-31 16:15:07,132 INFO Cola: +0 repos nuevos para 'python typer' (pág. 8)
+2026-12-31 16:15:12,737 INFO Dependencias instaladas: 8
+2026-12-31 16:15:13,736 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 16:15:18,741 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2026-12-31 16:15:18,741 INFO Agente detenido limpiamente en el ciclo 496
