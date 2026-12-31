@@ -2386,13 +2386,22 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
             bien = "Inspecciona tipos genéricos en ejecución [ilevkivskyi/typing_inspect]."
             with mock.patch("urllib.request.urlopen", return_value=self._resp(bien)):
                 self.assertEqual(preguntar.responder(cfg, db, "tipos genéricos typing"), bien)
-            for mala in ("Sirve para inspeccionar tipos.",                         # sin cita
-                         "Sirve para inspeccionar tipos [otro/inventado].",         # repo que no se le dio
+            # una sola nota consultada y sin cita: la fuente se añade, consta de dónde sale
+            with mock.patch("urllib.request.urlopen", return_value=self._resp("Sirve para inspeccionar tipos.")):
+                r = preguntar.responder(cfg, db, "tipos genéricos typing")
+            self.assertIn("Fuente (única nota consultada): [ilevkivskyi/typing_inspect]", r)
+            # varias notas y sin cita, o con un repo que no se le dio: se descarta y se muestran extractos
+            for mala in ("Sirve para inspeccionar tipos y para redes.",
+                         "Sirve para inspeccionar tipos [otro/inventado].",
                          "Sirve [ilevkivskyi/typing_inspect] y [otro/inventado]."):
                 with mock.patch("urllib.request.urlopen", return_value=self._resp(mala)):
-                    r = preguntar.responder(cfg, db, "tipos genéricos typing")
+                    r = preguntar.responder(cfg, db, "red docker genéricos tipos")
                 self.assertIn("extractos literales", r)
                 self.assertNotIn("inventado", r)
+            # cita con el nombre del repo sin corchetes: se acepta y se añade la fuente entre corchetes
+            with mock.patch("urllib.request.urlopen", return_value=self._resp("Según faucetsdn/poseidon usa Docker.")):
+                r = preguntar.responder(cfg, db, "red docker genéricos tipos")
+            self.assertIn("Fuente: [faucetsdn/poseidon]", r)
             with mock.patch("urllib.request.urlopen", return_value=self._resp("No lo he aprendido todavía.")):
                 self.assertEqual(preguntar.responder(cfg, db, "tipos genéricos typing"), "No lo he aprendido todavía.")
 

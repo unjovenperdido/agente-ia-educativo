@@ -108,10 +108,23 @@ def _extractos(notas: list[dict], terminos: list[str]) -> str:
     return "\n".join(out)
 
 
-def _valida(respuesta: str, notas: list[dict]) -> bool:
-    """Con citas, y solo de repositorios que de verdad se le dieron."""
+def _con_fuente(respuesta: str, notas: list[dict]) -> str | None:
+    """La respuesta con su repositorio citado, o None si no es de fiar.
+    - Si cita algún repositorio que no se le dio: se descarta.
+    - Si cita bien (corchetes o el nombre del repo en el texto): vale; los nombres sin corchetes se añaden al final.
+    - Si no cita nada pero solo se le dio UNA nota, la fuente es esa y se añade (así consta de dónde sale)."""
+    permitidos = [n["repo"] for n in notas]
+    if set(_CITA.findall(respuesta)) - set(permitidos):
+        return None
     citados = set(_CITA.findall(respuesta))
-    return bool(citados) and citados <= {n["repo"] for n in notas}
+    if citados:
+        return respuesta
+    nombrados = [r for r in permitidos if r.lower() in respuesta.lower()]
+    if nombrados:
+        return respuesta + "\n\nFuente: " + ", ".join(f"[{r}]" for r in nombrados)
+    if len(permitidos) == 1:
+        return respuesta + f"\n\nFuente (única nota consultada): [{permitidos[0]}]"
+    return None
 
 
 def responder(cfg: Config, db: DB, pregunta: str) -> str:
@@ -125,11 +138,12 @@ def responder(cfg: Config, db: DB, pregunta: str) -> str:
             r = sanear_salida(crudo, 2000)
             if r.lower().startswith(NO_APRENDIDO.lower()) and not _CITA.search(r):
                 return NO_APRENDIDO + "."
-            if _valida(r, notas):
-                return r
+            ok = _con_fuente(r, notas)
+            if ok:
+                return ok
             ajenas = sorted(set(_CITA.findall(r)) - {n["repo"] for n in notas})
             print("aviso: respuesta del modelo descartada ("
-                  + (f"cita repositorios que no se le dieron: {', '.join(ajenas)[:200]}" if ajenas else "sin citas")
+                  + (f"cita repositorios que no se le dieron: {', '.join(ajenas)[:200]}" if ajenas else "sin citas y había varias notas")
                   + f"): {r[:400]!r}", file=sys.stderr)          # repr: una línea, sin comandos de Actions
         return ("(El modelo no respondió con citas válidas: estos son extractos literales de las notas.)\n"
                 + _extractos(notas, _terminos(pregunta)))
