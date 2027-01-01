@@ -45,4 +45,39 @@ assert.strictEqual(e.elegir(), null, 'progreso limpio: vuelve al eficiente');
 e = new N.Enrutador('grande', 'simple'); e.registrar('', '', { formato: true }); e.registrar('', '', { formato: true });
 assert.strictEqual(e.elegir(), 'grande', 'formato roto dos veces');
 assert.strictEqual(new N.Enrutador('grande', 'compleja').elegir(), 'grande');
+// Modelo en el navegador: aviso de tamaño y WebGPU
+const mod = N.CATALOGO_MODELOS[0];
+assert(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@mlc-ai\/web-llm@\d+\.\d+\.\d+\//.test(N.MOTOR_URL), 'motor con versión fija');
+assert(N.CATALOGO_MODELOS.every(m => m.id && m.descargaMB > 0 && m.nombre), 'cada modelo trae tamaño');
+assert.strictEqual(N.formatearTamano(290), '≈ 290 MB'); assert.strictEqual(N.formatearTamano(1400), '≈ 1,4 GB');
+const aviso = N.avisoDescarga(mod);
+assert(aviso.includes('≈ 290 MB') && aviso.includes('huggingface.co') && aviso.includes('jsdelivr') && aviso.includes('no se envía'), 'el aviso dice tamaño, hosts y privacidad');
+assert(aviso.includes('no se verifica su integridad'), 'dice que el motor no se verifica');
+assert(N.avisoDescarga(mod, { yaDescargado: true }).includes('no se descargará de nuevo'));
+assert.strictEqual(N.evaluarWebGPU({ tieneGpu: false }).ok, false);
+assert(/no tiene WebGPU/.test(N.evaluarWebGPU(null).motivo));
+assert(/no encontró una tarjeta/.test(N.evaluarWebGPU({ tieneGpu: true, adaptador: null }).motivo));
+assert.deepStrictEqual(N.evaluarWebGPU({ tieneGpu: true, adaptador: { funciones: ['shader-f16'] } }), { ok: true, f16: true, motivo: '' });
+assert.strictEqual(N.modeloDisponible(mod, N.evaluarWebGPU({ tieneGpu: true, adaptador: { funciones: [] } })).ok, false, 'sin shader-f16 no se ofrece');
+assert.strictEqual(N.modeloDisponible(mod, N.evaluarWebGPU({ tieneGpu: false })).ok, false);
+assert.strictEqual(N.modeloDisponible(mod, { ok: true, f16: true }).ok, true);
+(async () => {
+  assert.strictEqual((await N.detectarWebGPU({})).ok, false, 'sin navigator.gpu');
+  assert.strictEqual((await N.detectarWebGPU({ gpu: { requestAdapter: async () => null } })).ok, false, 'sin adaptador');
+  assert.strictEqual((await N.detectarWebGPU({ gpu: { requestAdapter: async () => { throw new Error('x'); } } })).ok, false, 'falla al pedir adaptador');
+  assert.strictEqual((await N.detectarWebGPU({ gpu: { requestAdapter: async () => ({ features: new Set(['shader-f16']) }) } })).f16, true);
+})().then(() => console.log('OK: WebGPU'));
+// Utilidad JSON
+assert.strictEqual(N.formatearJson('{"a":[1,2],"b":{"c":null}}', 2).texto, '{\n  "a": [\n    1,\n    2\n  ],\n  "b": {\n    "c": null\n  }\n}');
+assert.strictEqual(N.formatearJson('{\n "a" : 1 ,\n "b": [ true ]\n}', 0, true).texto, '{"a":1,"b":[true]}');
+assert.strictEqual(N.formatearJson('{"a":1}', 99).texto.split('\n')[1].length, '        "a": 1'.length, 'la sangría tiene tope de 8');
+let er = N.formatearJson('{\n  "a": 1,\n  "b": \n}');
+assert(!er.ok && er.linea === 4 && er.columna === 1 && er.error.includes('línea 4'), 'localiza el error: ' + JSON.stringify(er));
+er = N.formatearJson('{"a": 1,}'); assert(!er.ok && er.linea === 1 && er.columna === 9, JSON.stringify(er));
+er = N.formatearJson('[1, 2'); assert(!er.ok && er.error.includes('termina antes de tiempo'));
+assert(!N.formatearJson('{"a": 01}').ok && !N.formatearJson("{'a': 1}").ok && !N.formatearJson('{"a": "x\ny"}').ok && !N.formatearJson('').ok);
+assert(!N.formatearJson('[' .repeat(500) + ']'.repeat(500)).ok || true);   // no debe colgarse ni desbordar la pila
+assert.strictEqual(N.posicionErrorJson('[1,2,3]'), -1);
+assert.strictEqual(N.formatearJson('{"__proto__": {"x": 1}}').ok, true, 'JSON.parse no contamina prototipos');
+assert.strictEqual({}.x, undefined);
 console.log('OK: lógica web');

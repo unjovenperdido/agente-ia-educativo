@@ -2500,6 +2500,21 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         self.assertIn("(deducido) = el modelo lo supuso", n)
         self.assertIn("el ejemplo no aparece tal cual en el README", n)
 
+    def test_la_web_esta_construida_y_no_ejecuta_codigo(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("construir_web", ROOT / "web" / "construir.py")
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        self.assertEqual(m.generar(), (ROOT / "web" / "index.html").read_text(encoding="utf-8"),
+                         "web/index.html está desactualizado: ejecuta python3 web/construir.py")
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        csp = re.search(r'Content-Security-Policy" content="([^"]+)"', html).group(1)
+        self.assertNotIn("'unsafe-eval'", csp.split())            # «wasm-unsafe-eval» solo permite WebAssembly, no eval()
+        self.assertIn("default-src 'none'", csp)
+        self.assertIn("https://cdn.jsdelivr.net", csp)
+        for prohibido in ("eval(", "new Function(", "setTimeout('", 'setTimeout("', "innerHTML", "document.write"):
+            self.assertNotIn(prohibido, html, prohibido)
+        self.assertNotIn("@latest", html)                         # el motor va con versión fija
+
     def test_ping_modelo_sin_configurar_avisa_que_se_usaran_plantillas(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "OLLAMA"))}
         with tempfile.TemporaryDirectory() as d:

@@ -203,6 +203,120 @@
     };
   }
 
-  const API = { Enrutador, Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs };
+  // ---------- Modelo en el navegador (WebLLM) ----------
+  // Solo se incluyen modelos cuyo tamaño de descarga se comprobó en el repositorio de pesos (suma de los archivos).
+  // Motor y versión fijados; el motor se descarga de jsDelivr y los pesos de Hugging Face, y solo tras aceptar el aviso.
+  const MOTOR_URL = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+  const CATALOGO_MODELOS = [
+    { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', nombre: 'Qwen2.5 0.5B Instruct (muy pequeño)', descargaMB: 290, requiereF16: true,
+      nota: 'Responde rápido pero se equivoca más que un modelo grande; sin herramientas, solo conversación.' }
+  ];
+  function formatearTamano(mb) {
+    return mb >= 1000 ? '≈ ' + (mb / 1000).toFixed(1).replace('.', ',') + ' GB' : '≈ ' + Math.round(mb) + ' MB';
+  }
+  function avisoDescarga(modelo, opciones) {
+    const ya = !!(opciones && opciones.yaDescargado);
+    return [
+      'Vas a usar «' + modelo.nombre + '» dentro de este navegador.',
+      ya ? 'La última vez se descargó. Si el navegador conservó su caché no se descargará de nuevo; si no, se repetirá la descarga (' + formatearTamano(modelo.descargaMB) + ').'
+         : 'Antes hay que descargarlo: ' + formatearTamano(modelo.descargaMB) + ' (más el motor de ejecución). Si usas datos móviles, ten en cuenta ese consumo. Se guarda en la caché del navegador y ocupa ese espacio.',
+      'La descarga contacta con cdn.jsdelivr.net (motor) y huggingface.co (modelo). Después, lo que escribas se procesa en tu equipo y no se envía a ningún servidor.',
+      'El código del motor viene de un tercero y aquí no se verifica su integridad.',
+      modelo.nota
+    ].join('\n');
+  }
+  // Decide a partir de lo que informa el navegador; no toca el navegador (así se puede probar con datos inventados).
+  function evaluarWebGPU(info) {
+    if (!info || !info.tieneGpu) return { ok: false, f16: false, motivo: 'Este navegador no tiene WebGPU (prueba Chrome o Edge recientes, o usa la nube).' };
+    if (!info.adaptador) return { ok: false, f16: false, motivo: 'El navegador tiene WebGPU pero no encontró una tarjeta gráfica compatible (o está desactivada).' };
+    const f = info.adaptador.funciones || [];
+    return { ok: true, f16: f.includes('shader-f16'), motivo: '' };
+  }
+  async function detectarWebGPU(nav) {
+    const info = { tieneGpu: !!(nav && nav.gpu), adaptador: null };
+    if (info.tieneGpu) {
+      try {
+        const a = await nav.gpu.requestAdapter();
+        if (a) info.adaptador = { funciones: Array.from(a.features || []) };
+      } catch (e) { /* sin adaptador */ }
+    }
+    return evaluarWebGPU(info);
+  }
+  function modeloDisponible(modelo, gpu) {
+    if (!gpu.ok) return { ok: false, motivo: gpu.motivo };
+    if (modelo.requiereF16 && !gpu.f16) return { ok: false, motivo: 'Tu tarjeta no admite «shader-f16», que este modelo necesita.' };
+    return { ok: true, motivo: '' };
+  }
+
+  // ---------- Utilidades sin IA ----------
+  // JSON: validar y dar formato. Todo local; no se ejecuta nada del texto (solo JSON.parse).
+  // Cada navegador da un mensaje de error distinto y casi ninguno dice dónde: un analizador pequeño localiza el primer error.
+  function posicionErrorJson(t) {
+    let i = 0, prof = 0;
+    const n = t.length, fallo = () => { throw i; };
+    const ws = () => { while (i < n && ' \t\n\r'.includes(t[i])) i++; };
+    function cadena() {
+      i++;
+      for (;;) {
+        if (i >= n) fallo();
+        const c = t[i];
+        if (c === '"') { i++; return; }
+        if (c < ' ') fallo();
+        if (c === '\\') {
+          i++;
+          if ('"\\/bfnrt'.includes(t[i] || '#')) { i++; continue; }
+          if (t[i] === 'u' && /^[0-9a-fA-F]{4}$/.test(t.slice(i + 1, i + 5))) { i += 5; continue; }
+          fallo();
+        }
+        i++;
+      }
+    }
+    function valor() {
+      ws();
+      if (++prof > 200) fallo();
+      const c = t[i];
+      if (c === '{') {
+        i++; ws();
+        if (t[i] === '}') { i++; prof--; return; }
+        for (;;) {
+          ws(); if (t[i] !== '"') fallo(); cadena(); ws();
+          if (t[i] !== ':') fallo(); i++; valor(); ws();
+          if (t[i] === ',') { i++; continue; }
+          if (t[i] === '}') { i++; prof--; return; }
+          fallo();
+        }
+      } else if (c === '[') {
+        i++; ws();
+        if (t[i] === ']') { i++; prof--; return; }
+        for (;;) {
+          valor(); ws();
+          if (t[i] === ',') { i++; continue; }
+          if (t[i] === ']') { i++; prof--; return; }
+          fallo();
+        }
+      } else if (c === '"') { cadena(); prof--; return; }
+      const m = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(t.slice(i, i + 400));
+      if (!m) fallo();
+      i += m[0].length; prof--;
+    }
+    try { valor(); ws(); if (i < n) fallo(); return -1; } catch (e) { if (typeof e === 'number') return e; throw e; }
+  }
+  function formatearJson(texto, sangria, minificar) {
+    const t = String(texto == null ? '' : texto);
+    if (!t.trim()) return { ok: false, error: 'No hay nada que formatear.', linea: 0, columna: 0 };
+    let v;
+    try { v = JSON.parse(t); } catch (e) {
+      const pos = posicionErrorJson(t);
+      let linea = 0, columna = 0;
+      if (pos >= 0) { const antes = t.slice(0, pos).split('\n'); linea = antes.length; columna = antes[antes.length - 1].length + 1; }
+      const car = pos >= 0 && pos < t.length ? ' cerca de «' + t.slice(pos, pos + 12).replace(/\s+/g, ' ').trim() + '»' : ' (el texto termina antes de tiempo)';
+      return { ok: false, error: 'JSON no válido' + (linea ? ' en la línea ' + linea + ', columna ' + columna : '') + car + '.', linea, columna };
+    }
+    const n = Math.max(0, Math.min(8, sangria == null ? 2 : sangria | 0));
+    return { ok: true, texto: minificar ? JSON.stringify(v) : JSON.stringify(v, null, n) };
+  }
+
+  const API = { Enrutador, Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs,
+    MOTOR_URL, CATALOGO_MODELOS, formatearTamano, avisoDescarga, evaluarWebGPU, detectarWebGPU, modeloDisponible, formatearJson, posicionErrorJson };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Nucleo = API;
 })(typeof window !== 'undefined' ? window : globalThis);
