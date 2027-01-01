@@ -35,7 +35,7 @@ from planner import adapt, plan
 from plugins import TOOLS, run_tools
 from skills import apply_skills, record_stub_win, retire_skill_file
 from topics import derive_topics, pick_topic, reward_for, seed
-from github_client import GitHubClient
+from github_client import GitHubClient, ORDENES
 from contexto import extraer_contexto
 from journal import write_cycle, write_repo_note
 from aislamiento import MENSAJE
@@ -205,12 +205,16 @@ def enforce_disk_budget(cfg: Config, log) -> None:
 
 def refill_queue(cfg: Config, db: DB, gh: GitHubClient, topic: str, log) -> int:
     page = int(db.kv_get(f"page:{topic}", 1))
+    vuelta = int(db.kv_get(f"vuelta:{topic}", 0))
+    orden = ORDENES[vuelta % len(ORDENES)]
     added = 0
-    for r in gh.search(topic, page):
+    for r in gh.search(topic, page, orden):
         if passes_hard_filters(r, cfg) and db.add_repo(r, score_repo(r, topic, cfg)):
             added += 1
     db.kv_set(f"page:{topic}", page + 1 if page < 10 else 1)  # GitHub limita la búsqueda a ~1000 resultados
-    log.info("Cola: +%d repos nuevos para '%s' (pág. %d)", added, topic, page)
+    if page >= 10:
+        db.kv_set(f"vuelta:{topic}", vuelta + 1)              # nueva vuelta: otro orden, otros resultados
+    log.info("Cola: +%d repos nuevos para '%s' (pág. %d, orden %s)", added, topic, page, orden)
     return added
 
 
@@ -356,6 +360,8 @@ def main() -> None:
     ap.add_argument("--bwrap", action="store_true", help="(obsoleto) el aislamiento se elige solo: Landlock, y bubblewrap si no hay Landlock")
     ap.add_argument("--sin-red", action="store_true", help="(por defecto) el código ajeno corre sin red")
     ap.add_argument("--con-red", action="store_true", help="Permite red al código ajeno (no recomendado)")
+    ap.add_argument("--renovar-notas", type=int, nargs="?", const=5, metavar="N",
+                    help="Reescribe N notas antiguas (por defecto 5, máximo 10) con el formato nuevo y sale; con --real y un modelo")
     ap.add_argument("--ping-modelo", action="store_true", help="UNA sola llamada al modelo configurado: comprueba clave, URL y modelo")
     ap.add_argument("--verificar-modelo", action="store_true", help="Comprueba si el modelo configurado sigue el protocolo JSON del asistente")
     ap.add_argument("--tarea", metavar="TEXTO", help="Modo asistente: cumple la tarea con herramientas y sale")
@@ -413,6 +419,15 @@ def main() -> None:
     if a.mantenimiento:
         import mantenimiento
         print(mantenimiento.resumen(mantenimiento.ejecutar(cfg, DB(cfg.db_path))))
+        return
+    if a.renovar_notas is not None:
+        import llm
+        import renovar
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                            handlers=[logging.StreamHandler(), logging.FileHandler(cfg.base_dir / "agente.log")])
+        log = logging.getLogger("agente")
+        print(renovar.resumen(renovar.renovar(cfg, DB(cfg.db_path), GitHubClient(cfg, log), log, a.renovar_notas)))
+        log.info("%s", llm.resumen_uso())
         return
     if a.ask:
         print(responder_con_notas(cfg, DB(cfg.db_path), a.ask))   # solo con las notas, citando el repo; no ejecuta código

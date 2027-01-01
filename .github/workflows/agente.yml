@@ -14,6 +14,9 @@ on:
       pregunta:
         description: "Pregunta a las notas del agente (si la escribes, solo responde y no estudia): vacío = no"
         default: ""
+      renovar_notas:
+        description: "Renueva N notas antiguas con el formato nuevo (máx. 10) en vez de estudiar repos; vacío = no"
+        default: ""
       solo_probar:
         description: "Solo probar el modelo (1 llamada) y no ejecutar ciclos: true / false"
         default: "false"
@@ -144,7 +147,21 @@ jobs:
           sleep 8
           ollama pull "$MODELO"
 
+      - name: Renovar notas
+        # Solo descarga y LEE los repos (README, estructura, análisis estático): no ejecuta su código.
+        if: ${{ github.event.inputs.renovar_notas != '' }}
+        env:
+          AGENTE_HOME: ${{ github.workspace }}/data
+          GITHUB_TOKEN: ${{ github.token }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          NOTAS: ${{ github.event.inputs.renovar_notas }}
+        run: |
+          python agente_ia/agent.py --real --renovar-notas "$NOTAS" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Ejecutar el agente
+        if: ${{ github.event.inputs.renovar_notas == '' }}
         env:
           AGENTE_HOME: ${{ github.workspace }}/data
           GITHUB_TOKEN: ${{ github.token }}   # solo lectura; sube el límite de la API de búsqueda

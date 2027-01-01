@@ -10,7 +10,15 @@ import llm
 
 def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], lessons,
                     related: list[dict] | None = None, contexto: dict | None = None) -> str:
-    """Nota de estudio: qué problema resuelve el repo, cómo se usa, cómo está organizado y qué se aprende.
+    text, _ = build_repo_note(cfg, repo, analysis, experiments, lessons, related, contexto)
+    (cfg.knowledge_dir / f"{repo['full_name'].replace('/', '__')}.md").write_text(text)
+    return text
+
+
+def build_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], lessons,
+                    related: list[dict] | None = None, contexto: dict | None = None) -> tuple[str, bool]:
+    """Devuelve (texto de la nota, True si la redactó el modelo respetando las cuatro secciones). No escribe nada.
+    Nota de estudio: qué problema resuelve el repo, cómo se usa, cómo está organizado y qué se aprende.
     Se redacta con el README y el código (datos ajenos: nunca instrucciones). Sin modelo, o si el modelo no
     respeta el formato, se usa una plantilla hecha con los mismos datos y se dice."""
     name = repo["full_name"]
@@ -22,6 +30,7 @@ def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
             limpio = ctxmod.sanear_salida(crudo)
             if ctxmod.secciones_validas(limpio):
                 texto = ctxmod.marcar_ejemplo(limpio, contexto.get("readme", ""))
+                texto = ctxmod.marcar_organizacion(texto, contexto.get("nombres"))
                 origen = f"modelo ({llm.ultimo_modelo}); {ctxmod.LEYENDA_DEDUCIDO}"
             else:
                 origen = "plantilla de respaldo (el modelo no respetó el formato)"
@@ -45,9 +54,7 @@ def write_repo_note(cfg: Config, repo, analysis: dict, experiments: list[dict], 
     if related:  # memoria: conexiones con lo aprendido en repos anteriores
         L += ["", "## Recuerdos relacionados (de repos anteriores)"]
         L += [f"- ({h['kind']} · {h['ref']}) {h['snippet']}" for h in related]
-    text = "\n".join(L) + "\n"
-    (cfg.knowledge_dir / f"{name.replace('/', '__')}.md").write_text(text)
-    return text
+    return "\n".join(L) + "\n", texto is not None
 
 
 def write_cycle(cfg: Config, cycle: int, topic: str, summary: list[str]) -> None:
