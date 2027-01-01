@@ -37,6 +37,7 @@ de agentes locales. De él se adaptaron estas ideas, sin dependencias de pago:
 python3 agente_ia/agent.py --doctor                          # qué puede hacer tu equipo
 python3 agente_ia/agent.py --ask "cómo se usa typing_inspect"  # responde solo con sus notas y cita el repositorio
                                                               # (si no lo sabe: "No lo he aprendido todavía")
+python3 agente_ia/agent.py --real --renovar-notas 5              # reescribe 5 notas antiguas con el formato nuevo (necesita modelo)
 # Desde Actions: "Agente educativo" → Run workflow → campo "pregunta" (solo responde, no estudia ni ejecuta código)
 python3 agente_ia/agent.py --bench                           # informe de progreso
 ```

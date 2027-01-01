@@ -35,7 +35,8 @@ LOG = logging.getLogger("test")
 
 
 def make_cfg(tmp: str, **kw) -> Config:
-    cfg = Config(base_dir=Path(tmp), simulate=True, cycle_sleep_s=0, **kw)
+    kw.setdefault("simulate", True)
+    cfg = Config(base_dir=Path(tmp), cycle_sleep_s=0, **kw)
     cfg.ensure_dirs()
     return cfg
 
@@ -2514,6 +2515,192 @@ class TestRegistroDeUsoDelModelo(unittest.TestCase):
         for prohibido in ("eval(", "new Function(", "setTimeout('", 'setTimeout("', "innerHTML", "document.write"):
             self.assertNotIn(prohibido, html, prohibido)
         self.assertNotIn("@latest", html)                         # el motor va con versión fija
+
+    # ---------------------------------------------------------------- renovar notas y temas nuevos
+    NOTA_VIEJA = "# a/uno\n\n## Qué hace y cómo está hecho\n## ¿Qué está viendo este informe?\nTablas de métricas.\n"
+
+    class _GH:
+        """GitHub falso: «descarga» un repo con README, o falla."""
+        def __init__(self, fallan=()):
+            self.fallan, self.pedidos = set(fallan), []
+
+        def fetch(self, repo, dest):
+            self.pedidos.append(repo["full_name"])
+            if repo["full_name"] in self.fallan:
+                raise OSError("sin red")
+            (dest / "pkg").mkdir(parents=True)
+            (dest / "README.md").write_text("# x\n\nHace cosas.\n\n```\nx --ayuda\n```\n")
+            (dest / "pkg" / "__init__.py").write_text('"""Paquete."""\n')
+
+    def _estado_renovar(self, tmp, repos=("a/uno", "a/dos", "a/tres"), nuevo=()):
+        from db import DB
+        cfg = make_cfg(tmp, llm_base_url="https://api.ejemplo.test/v1", llm_model="m", simulate=False)
+        db = DB(cfg.db_path)
+        for i, r in enumerate(repos):
+            db.add_repo({"full_name": r, "topic": "t", "stars": 300, "pushed_at": "2026-01-01", "license": "MIT",
+                         "size_kb": 10, "description": ""}, 10 - i)
+            db.set_status(r, "done", 50)
+            texto = self.NOTA_BUENA if r in nuevo else self.NOTA_VIEJA.replace("a/uno", r)
+            db.index("nota", r, texto)
+            (cfg.knowledge_dir / f"{r.replace('/', '__')}.md").write_text(texto)
+        return cfg, db
+
+    def test_renovar_reemplaza_la_nota_antigua_solo_si_la_nueva_esta_completa(self):
+        import renovar
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._estado_renovar(tmp)
+            with mock.patch("urllib.request.urlopen", return_value=self._resp(self.NOTA_BUENA)):
+                res = renovar.renovar(cfg, db, self._GH(), LOG, 2, pausa_s=0)
+            self.assertEqual(res["renovadas"], ["a/uno", "a/dos"])           # de mayor a menor puntuación
+            self.assertIn("## Cómo se usa", (cfg.knowledge_dir / "a__uno.md").read_text())
+            self.assertIn("Tablas de métricas", (cfg.knowledge_dir / "a__tres.md").read_text())   # sin tocar
+            filas = db.conn.execute("SELECT text FROM memory_fts WHERE kind='nota' AND ref='a/uno'").fetchall()
+            self.assertEqual(len(filas), 1)                                  # sin duplicados en la memoria
+            self.assertIn("Cómo se usa", filas[0]["text"])
+            self.assertEqual(list(cfg.knowledge_dir.glob("*.nueva")), [])
+
+    def test_renovar_conserva_la_nota_antigua_si_falla_la_descarga_el_modelo_o_el_formato(self):
+        import renovar
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._estado_renovar(tmp, repos=("a/uno",))
+            vieja = (cfg.knowledge_dir / "a__uno.md").read_text()
+            casos = [("descarga", dict(fallan={"a/uno"}), self._resp(self.NOTA_BUENA)),
+                     ("formato", {}, self._resp("Texto libre sin las secciones pedidas")),
+                     ("modelo", {}, None)]
+            for nombre, gh_args, resp in casos:
+                db.kv_set("renovar_fallos:a/uno", 0)
+                with mock.patch("urllib.request.urlopen", return_value=resp) if resp else \
+                     mock.patch("llm.chat", return_value=None):
+                    res = renovar.renovar(cfg, db, self._GH(**gh_args), LOG, 1, pausa_s=0)
+                self.assertEqual(res["renovadas"], [], nombre)
+                self.assertEqual(res["conservadas"][0][0], "a/uno", nombre)
+                self.assertEqual((cfg.knowledge_dir / "a__uno.md").read_text(), vieja, nombre)
+                self.assertEqual(db.conn.execute("SELECT text FROM memory_fts WHERE kind='nota' AND ref='a/uno'").fetchone()["text"], vieja, nombre)
+
+    def test_renovar_respeta_el_limite_gratuito_tope_pausa_y_parada(self):
+        import renovar
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._estado_renovar(tmp, repos=tuple(f"a/r{i}" for i in range(15)))
+            gh = self._GH()
+            with mock.patch("urllib.request.urlopen", return_value=self._resp(self.NOTA_BUENA)), \
+                 mock.patch("time.sleep") as dormir:
+                res = renovar.renovar(cfg, db, gh, LOG, 500)
+            self.assertEqual(len(res["renovadas"]), cfg.renovar_max)         # tope por ejecución
+            pausas = [c for c in dormir.call_args_list if c.args == (cfg.renovar_pausa_s,)]
+            self.assertEqual(len(pausas), cfg.renovar_max - 1)               # pausa entre notas
+            self.assertEqual(res["pendientes_antes"], 15)
+            # dos fallos seguidos: se para y no se insiste con el resto
+            cfg2, db2 = self._estado_renovar(tempfile.mkdtemp(), repos=("b/uno", "b/dos", "b/tres"))
+            gh2 = self._GH(fallan={"b/uno", "b/dos"})
+            res2 = renovar.renovar(cfg2, db2, gh2, LOG, 3, pausa_s=0)
+            self.assertIn("fallos seguidos", res2["parada"])
+            self.assertNotIn("b/tres", gh2.pedidos)
+
+    def test_renovar_no_hace_nada_sin_modelo_ni_en_simulacion_y_no_insiste_con_los_que_fallan(self):
+        import renovar
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._estado_renovar(tmp, repos=("a/uno",))
+            gh = self._GH()
+            sin = make_cfg(tmp, llm_base_url=None, ollama_model=None, simulate=False)
+            self.assertIn("no hay modelo", renovar.renovar(sin, db, gh, LOG, 3, pausa_s=0)["parada"])
+            sim = make_cfg(tmp, llm_base_url="https://api.ejemplo.test/v1", llm_model="m", simulate=True)
+            self.assertIn("--real", renovar.renovar(sim, db, gh, LOG, 3, pausa_s=0)["parada"])
+            self.assertEqual(gh.pedidos, [])
+            with mock.patch("llm.chat", return_value=None):
+                for _ in range(3):
+                    renovar.renovar(cfg, db, gh, LOG, 1, pausa_s=0)
+            self.assertEqual(gh.pedidos, ["a/uno", "a/uno"])                 # a la tercera ya no se intenta
+            self.assertEqual(renovar.candidatas(db, 5), [])
+
+    def test_las_notas_ya_renovadas_no_se_vuelven_a_renovar(self):
+        import renovar
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg, db = self._estado_renovar(tmp, repos=("a/uno", "a/dos"), nuevo=("a/uno",))
+            self.assertEqual([c["full_name"] for c in renovar.candidatas(db, 5)], ["a/dos"])
+
+    def test_temas_nuevos_se_anaden_sin_pasar_del_tope_y_sin_repetirse(self):
+        import topics
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            topics.seed(cfg, db)
+            n1 = db.topic_count()
+            self.assertGreater(n1, len(cfg.topics) + 20)
+            self.assertEqual(topics.ampliar_temas(cfg, db), [])              # idempotente
+            self.assertEqual(db.topic_count(), n1)
+            cfg2 = make_cfg(tempfile.mkdtemp(), max_topics=10)
+            db2 = DB(cfg2.db_path)
+            topics.seed(cfg2, db2)
+            self.assertEqual(db2.topic_count(), 10)
+        self.assertEqual(len(topics.TEMAS_NUEVOS), len(set(topics.TEMAS_NUEVOS)))
+
+    def test_al_dar_la_vuelta_a_las_paginas_cambia_el_orden_de_busqueda(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_cfg(tmp)
+            db = DB(cfg.db_path)
+            ordenes = []
+
+            class G:
+                def search(self, topic, page, orden="stars"):
+                    ordenes.append((page, orden))
+                    return []
+            for _ in range(21):
+                agent.refill_queue(cfg, db, G(), "python x", LOG)
+        self.assertEqual(ordenes[0], (1, "stars"))
+        self.assertEqual(ordenes[10], (1, "updated"))
+        self.assertEqual(ordenes[20], (1, "forks"))
+
+    def test_el_flujo_puede_renovar_notas_sin_ejecutar_codigo(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML no instalado")
+        d = yaml.safe_load((ROOT / ".github" / "workflows" / "agente.yml").read_text())
+        self.assertIn("renovar_notas", d[True]["workflow_dispatch"]["inputs"])
+        pasos = d["jobs"]["estudiar"]["steps"]
+        renovar = next(p for p in pasos if p.get("name") == "Renovar notas")
+        self.assertIn("--renovar-notas", renovar["run"])
+        self.assertIn("--real", renovar["run"])
+        self.assertNotIn("--execute-untrusted", renovar["run"])
+        self.assertNotIn("${{", renovar["run"])
+        agente = next(p for p in pasos if p.get("name") == "Ejecutar el agente")
+        self.assertIn("renovar_notas", agente["if"])                         # o renueva o estudia, nunca ambos
+
+    def test_marca_deducido_carpetas_y_archivos_que_no_existen_en_el_repo(self):
+        import contexto
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Path(tmp) / "repo"
+            for d in ("docs", "paquete/nucleo", "tests"):
+                (r / d).mkdir(parents=True)
+            (r / "cleanup.py").write_text("x = 1\n")
+            (r / "paquete" / "nucleo" / "__init__.py").write_text("")
+            nombres = contexto.extraer_contexto(r)["nombres"]
+        self.assertIn("./cleanup.py", nombres)
+        self.assertIn("paquete/nucleo", nombres)
+        nota = ("## Qué problema resuelve\nalgo largo suficiente\n\n## Cómo se usa\nalgo largo suficiente\n\n"
+                "## Cómo está organizado\n"
+                "- **docs/**: documentación.\n"
+                "- **paquete/nucleo/**: lógica principal.\n"
+                "- **scripts**: `cleanup.py` y `benchmarks.py` para mantenimiento.\n"      # scripts/ no existe; cleanup.py está en la raíz
+                "- **CLI**: usa `paquete.cli` y la clase `Selector`.\n"                     # nombres de código: no se tocan
+                "- **inventada/**: nada.\n\n"
+                "## Qué se puede aprender\nalgo largo suficiente\n")
+        out = contexto.marcar_organizacion(nota, nombres)
+        lineas = {ln.split("**")[1]: ln for ln in out.splitlines() if ln.startswith("- **")}
+        self.assertNotIn("deducido", lineas["docs/"])
+        self.assertNotIn("deducido", lineas["paquete/nucleo/"])
+        self.assertIn("(deducido: no aparece en el repositorio)", lineas["scripts"])
+        self.assertIn("(deducido: no aparece en el repositorio)", lineas["inventada/"])
+        self.assertNotIn("deducido", lineas["CLI"])
+        self.assertTrue(contexto.secciones_validas(out))
+        self.assertEqual(contexto.marcar_organizacion(nota, []), nota)                # sin datos del repo: no inventa marcas
+
+    def test_las_direcciones_dentro_de_un_bloque_de_codigo_se_conservan(self):
+        import contexto
+        out = contexto.sanear_salida("Mira https://malo.test/x y:\n```bash\nscrapling get https://ejemplo.test/p -o a.html\n```\n")
+        self.assertNotIn("malo.test", out)
+        self.assertIn("[enlace omitido]", out)
+        self.assertIn("scrapling get https://ejemplo.test/p -o a.html", out)
 
     def test_ping_modelo_sin_configurar_avisa_que_se_usaran_plantillas(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "OLLAMA"))}

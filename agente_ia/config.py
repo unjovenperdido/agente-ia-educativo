@@ -75,7 +75,9 @@ class Config:
     llm_budget_s: int = 1500         # tiempo total máximo en llamadas al modelo por ejecución (acota el coste en CPU)
 
     # --- Aprendizaje y planificación ---
-    max_topics: int = 30             # Tope de temas (semillas + temas que el agente descubre por curiosidad)
+    renovar_max: int = 10            # Notas que `--renovar-notas` puede renovar por ejecución (respeta el cupo gratuito)
+    renovar_pausa_s: float = 8.0     # Pausa entre notas renovadas
+    max_topics: int = 80             # Tope de temas (semillas + temas que el agente descubre por curiosidad)
     digest_every: int = 10           # Cada cuántos ciclos se reescribe PLAYBOOK.md
 
     # --- LLM opcional y gratuito. Dos opciones locales: Ollama, o cualquier servidor compatible con la API

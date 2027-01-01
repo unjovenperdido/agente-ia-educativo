@@ -16,21 +16,25 @@ from urllib.error import HTTPError, URLError
 from config import Config
 
 
+# Cada vez que se recorren las 10 páginas de un tema se cambia el orden, para ver repositorios distintos
+ORDENES = ("stars", "updated", "forks")
+
+
 class GitHubClient:
     def __init__(self, cfg: Config, log):
         self.cfg, self.log = cfg, log
         self.api_calls = 0  # peticiones de búsqueda en esta sesión (métrica de eficiencia)
 
     # ------------------------------------------------------------------ búsqueda
-    def search(self, topic: str, page: int = 1) -> list[dict]:
+    def search(self, topic: str, page: int = 1, orden: str = "stars") -> list[dict]:
         self.api_calls += 1
-        return self._sim_search(topic, page) if self.cfg.simulate else self._real_search(topic, page)
+        return self._sim_search(topic, page) if self.cfg.simulate else self._real_search(topic, page, orden)
 
-    def _real_search(self, topic: str, page: int) -> list[dict]:
+    def _real_search(self, topic: str, page: int, orden: str = "stars") -> list[dict]:
         since = (datetime.now(timezone.utc) - timedelta(days=self.cfg.max_age_days)).strftime("%Y-%m-%d")
         q = f"{topic} stars:>={self.cfg.min_stars} pushed:>{since} archived:false"
         url = ("https://api.github.com/search/repositories?" +
-               urllib.parse.urlencode({"q": q, "sort": "stars", "order": "desc", "per_page": 20, "page": page}))
+               urllib.parse.urlencode({"q": q, "sort": orden if orden in ORDENES else "stars", "order": "desc", "per_page": 20, "page": page}))
         headers = {"Accept": "application/vnd.github+json", "User-Agent": "agente-educativo"}
         if self.cfg.github_token:
             headers["Authorization"] = f"Bearer {self.cfg.github_token}"
@@ -81,7 +85,7 @@ class GitHubClient:
         out = []
         for i in range(8):
             out.append({
-                "full_name": f"sim-org{page}{i}/{slug}-lab-{page}{i}", "topic": topic,
+                "full_name": f"sim-org{page}{i}/{slug}-lab-{page}{i}-{zlib.crc32(topic.encode()) % 997}", "topic": topic,
                 "stars": int(10 ** rng.uniform(2.0, 4.8)),
                 "pushed_at": (datetime.now(timezone.utc) - timedelta(days=rng.randint(1, 500))).isoformat(),
                 "license": rng.choice(["MIT", "Apache-2.0", "GPL-3.0", None, "Proprietary"]),

@@ -13,9 +13,37 @@ from config import Config
 from db import DB
 
 
+# Temas nuevos (31-dic-2026): los anteriores ya no devolvían repositorios sin estudiar. Variados a propósito:
+# bibliotecas, herramientas, juegos, datos, redes, texto, bots y automatización. Todos de Python y con licencia abierta.
+TEMAS_NUEVOS = [
+    "python fastapi", "python flask", "python asyncio", "python pydantic", "python dataclasses",
+    "python pandas", "python data pipeline", "python machine learning", "python nlp", "python computer vision",
+    "python telegram bot", "python discord bot", "python pygame", "python tkinter", "python gui",
+    "python api client", "python sdk", "python parser", "python interpreter", "python compiler",
+    "python static analysis", "python linter", "python formatter", "python package manager", "python build tool",
+    "python docs generator", "python testing framework", "python mocking", "python logging", "python configuration",
+    "python orm", "python migrations", "python task queue", "python scheduler", "python web crawler",
+    "python image processing", "python audio processing", "python pdf", "python markdown", "python cli framework",
+    "python tui terminal", "python raspberry pi", "python home automation", "python network tools", "python security tools",
+    "python bioinformatics", "python geospatial", "python finance", "python education", "python algorithms",
+]
+
+
 def seed(cfg: Config, db: DB) -> None:
     for t in cfg.topics:
         db.add_topic(t, "semilla")
+    ampliar_temas(cfg, db)
+
+
+def ampliar_temas(cfg: Config, db: DB) -> list[str]:
+    """Añade los temas nuevos que falten, sin pasar de `cfg.max_topics`. Los temas nuevos se prueban primero."""
+    añadidos = []
+    for t in TEMAS_NUEVOS:
+        if db.topic_count() >= cfg.max_topics:
+            break
+        if db.add_topic(t, "semilla"):
+            añadidos.append(t)
+    return añadidos
 
 
 def pick_topic(db: DB) -> str:

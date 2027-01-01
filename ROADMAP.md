@@ -3,6 +3,20 @@
 Resumen de lo investigado el 17-dic-2026 y de lo que conviene añadir. Se distingue lo **ya implementado**
 de lo **pendiente**. Las cifras y nombres de modelos vienen de las fuentes citadas; no los he verificado yo.
 
+## Versiones: Mini, Media y Máxima (decidido el 31-dic-2026)
+
+Las tres comparten **los mismos permisos y controles**: código ajeno solo con aislamiento verificado, sin red por defecto,
+notas y memoria como datos (nunca instrucciones), sin claves en el repositorio, nada se publica sin orden expresa.
+**Cambia solo la capacidad:**
+
+| | Mini | Media | Máxima |
+|---|---|---|---|
+| Equipo | 4 GB de RAM | 8–16 GB, sin GPU | 16 GB o más / GPU / servidor |
+| Modelo | solo nube gratuita | nube + un modelo local pequeño | local principal, nube de respaldo |
+| Versión | **0.3.0** | por decidir | **0.4.0** empieza con el modo servidor |
+
+La 0.3.0 es solo la Mini: notas nuevas y renovables (`--renovar-notas`), preguntar a las notas, temas que siguen dando repositorios.
+
 ## 0. Primera ejecución real en GitHub Actions (17-dic-2026)
 
 Funcionó de punta a punta: 39 repos reales estudiados y 1 fallido, con el estado guardado en la rama `estado`.
