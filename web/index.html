@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src https:; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Agente IA – versión web</title>
+<title>Agente IA – multiherramienta web</title>
 <style>
 :root{--bg:#0f1419;--p:#1a212b;--b:#2b3544;--t:#e6edf3;--m:#8b98a8;--a:#4aa3ff;--ok:#3fb950;--mal:#f85149}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}
@@ -21,12 +21,33 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--b);border-radiu
 label{display:block;margin:10px 0 3px;color:var(--m);font-size:13px}dialog input,dialog select{width:100%}
 .fila{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.nota{color:var(--m);font-size:12.5px}
 li{margin:4px 0}ul{padding-left:18px}.warn{color:#d29922}
+nav{display:flex;gap:6px}nav button.on{background:var(--a);color:#001;border:0;font-weight:600}
+#vChat{display:flex;flex-direction:column;flex:1;min-height:0}#vUtil{display:none;flex:1;overflow:auto;padding:14px}
+#motor{display:flex;gap:8px;align-items:center;padding:6px 14px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+.card{background:var(--p);border:1px solid var(--b);border-radius:12px;padding:12px 14px;max-width:820px;margin-bottom:14px}.card h3{margin:0 0 6px}
+#vUtil textarea{width:100%;max-height:none;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}#jMsg.mal{color:var(--mal)}#jMsg.bien{color:var(--ok)}
+#aTexto{white-space:pre-wrap;font-size:14px}
 </style></head><body>
-<header><h1>🤖 Agente IA <span class="nota">· versión web</span></h1>
+<header><h1>🤖 Agente IA <span class="nota">· multiherramienta</span></h1>
+<nav><button id="tChat" class="on">💬 Chat</button><button id="tUtil">🧰 Utilidades</button></nav>
 <button id="bMem">🧠 Memoria</button><button id="bDocs">📚 Docs</button><button id="bSet">⚙️ Ajustes</button><button id="bNuevo">＋</button></header>
+<div id="vChat">
+<div id="motor"><label style="margin:0">Motor del chat</label><select id="mSel"><option value="nube">Nube (con tu clave)</option><option value="navegador">Este navegador (modelo local, sin enviar datos)</option></select><span id="mEstado" class="nota"></span></div>
 <div id="chat"></div>
 <form id="f"><button type="button" id="bImg" title="Adjuntar imagen">📷</button><input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 <textarea id="q" rows="1" placeholder="Escribe tu tarea…  (Enter envía, Mayús+Enter salto)"></textarea><button class="pri" id="bEnv">Enviar</button></form>
+</div>
+<section id="vUtil">
+<h2 style="margin-top:0">Utilidades</h2>
+<p class="nota">Funcionan sin IA y sin conexión: lo que pegues aquí no sale de tu navegador.</p>
+<div class="card"><h3>JSON: validar y dar formato</h3>
+<textarea id="jIn" rows="8" placeholder='Pega aquí tu JSON, por ejemplo {"a": [1, 2]}' spellcheck="false"></textarea>
+<div class="barra"><label style="margin:0">Sangría <select id="jSan"><option>2</option><option>4</option><option>8</option></select></label>
+<button class="pri" id="jFmt">Dar formato</button><button id="jMin">Minificar</button><button id="jCop">Copiar resultado</button></div>
+<div id="jMsg" class="nota" role="status"></div>
+<textarea id="jOut" rows="8" readonly spellcheck="false"></textarea></div>
+</section>
 
 <dialog id="dSet"><h3>Ajustes</h3>
 <p class="nota">Tu clave se guarda <b>solo en este navegador</b> (localStorage) y se envía únicamente al servicio que elijas. Usa una clave con límite de gasto o gratuita; no la uses en computadoras ajenas.</p>
@@ -36,6 +57,9 @@ li{margin:4px 0}ul{padding-left:18px}.warn{color:#d29922}
 <label><input type="checkbox" id="sHechos" style="width:auto"> Aprender hechos sobre mí (1 llamada extra por respuesta)</label>
 <p class="nota">Si da «Failed to fetch», el proveedor puede no permitir llamadas desde el navegador (CORS) o la URL/clave es incorrecta. Prueba con Groq u OpenRouter.</p>
 <div class="fila"><button id="sCer">Cerrar</button><button class="pri" id="sGua">Guardar</button></div></dialog>
+
+<dialog id="dAviso"><h3>Modelo en este navegador</h3><div id="aTexto"></div>
+<div class="fila"><button id="aNo">Cancelar</button><button class="pri" id="aSi">Descargar y usar</button></div></dialog>
 
 <dialog id="dMem"><h3>Memoria</h3><ul id="lMem"></ul><div class="fila"><button id="mVac">Borrar todo</button><button id="mCer">Cerrar</button></div></dialog>
 <dialog id="dDoc"><h3>Documentos (búsqueda local)</h3><p class="nota">Archivos de texto (.txt .md .csv .json .py…). Se quedan en tu navegador; el asistente los consulta con una herramienta.</p>
@@ -247,7 +271,121 @@ li{margin:4px 0}ul{padding-left:18px}.warn{color:#d29922}
     };
   }
 
-  const API = { Enrutador, Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs };
+  // ---------- Modelo en el navegador (WebLLM) ----------
+  // Solo se incluyen modelos cuyo tamaño de descarga se comprobó en el repositorio de pesos (suma de los archivos).
+  // Motor y versión fijados; el motor se descarga de jsDelivr y los pesos de Hugging Face, y solo tras aceptar el aviso.
+  const MOTOR_URL = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+  const CATALOGO_MODELOS = [
+    { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', nombre: 'Qwen2.5 0.5B Instruct (muy pequeño)', descargaMB: 290, requiereF16: true,
+      nota: 'Responde rápido pero se equivoca más que un modelo grande; sin herramientas, solo conversación.' }
+  ];
+  function formatearTamano(mb) {
+    return mb >= 1000 ? '≈ ' + (mb / 1000).toFixed(1).replace('.', ',') + ' GB' : '≈ ' + Math.round(mb) + ' MB';
+  }
+  function avisoDescarga(modelo, opciones) {
+    const ya = !!(opciones && opciones.yaDescargado);
+    return [
+      'Vas a usar «' + modelo.nombre + '» dentro de este navegador.',
+      ya ? 'La última vez se descargó. Si el navegador conservó su caché no se descargará de nuevo; si no, se repetirá la descarga (' + formatearTamano(modelo.descargaMB) + ').'
+         : 'Antes hay que descargarlo: ' + formatearTamano(modelo.descargaMB) + ' (más el motor de ejecución). Si usas datos móviles, ten en cuenta ese consumo. Se guarda en la caché del navegador y ocupa ese espacio.',
+      'La descarga contacta con cdn.jsdelivr.net (motor) y huggingface.co (modelo). Después, lo que escribas se procesa en tu equipo y no se envía a ningún servidor.',
+      'El código del motor viene de un tercero y aquí no se verifica su integridad.',
+      modelo.nota
+    ].join('\n');
+  }
+  // Decide a partir de lo que informa el navegador; no toca el navegador (así se puede probar con datos inventados).
+  function evaluarWebGPU(info) {
+    if (!info || !info.tieneGpu) return { ok: false, f16: false, motivo: 'Este navegador no tiene WebGPU (prueba Chrome o Edge recientes, o usa la nube).' };
+    if (!info.adaptador) return { ok: false, f16: false, motivo: 'El navegador tiene WebGPU pero no encontró una tarjeta gráfica compatible (o está desactivada).' };
+    const f = info.adaptador.funciones || [];
+    return { ok: true, f16: f.includes('shader-f16'), motivo: '' };
+  }
+  async function detectarWebGPU(nav) {
+    const info = { tieneGpu: !!(nav && nav.gpu), adaptador: null };
+    if (info.tieneGpu) {
+      try {
+        const a = await nav.gpu.requestAdapter();
+        if (a) info.adaptador = { funciones: Array.from(a.features || []) };
+      } catch (e) { /* sin adaptador */ }
+    }
+    return evaluarWebGPU(info);
+  }
+  function modeloDisponible(modelo, gpu) {
+    if (!gpu.ok) return { ok: false, motivo: gpu.motivo };
+    if (modelo.requiereF16 && !gpu.f16) return { ok: false, motivo: 'Tu tarjeta no admite «shader-f16», que este modelo necesita.' };
+    return { ok: true, motivo: '' };
+  }
+
+  // ---------- Utilidades sin IA ----------
+  // JSON: validar y dar formato. Todo local; no se ejecuta nada del texto (solo JSON.parse).
+  // Cada navegador da un mensaje de error distinto y casi ninguno dice dónde: un analizador pequeño localiza el primer error.
+  function posicionErrorJson(t) {
+    let i = 0, prof = 0;
+    const n = t.length, fallo = () => { throw i; };
+    const ws = () => { while (i < n && ' \t\n\r'.includes(t[i])) i++; };
+    function cadena() {
+      i++;
+      for (;;) {
+        if (i >= n) fallo();
+        const c = t[i];
+        if (c === '"') { i++; return; }
+        if (c < ' ') fallo();
+        if (c === '\\') {
+          i++;
+          if ('"\\/bfnrt'.includes(t[i] || '#')) { i++; continue; }
+          if (t[i] === 'u' && /^[0-9a-fA-F]{4}$/.test(t.slice(i + 1, i + 5))) { i += 5; continue; }
+          fallo();
+        }
+        i++;
+      }
+    }
+    function valor() {
+      ws();
+      if (++prof > 200) fallo();
+      const c = t[i];
+      if (c === '{') {
+        i++; ws();
+        if (t[i] === '}') { i++; prof--; return; }
+        for (;;) {
+          ws(); if (t[i] !== '"') fallo(); cadena(); ws();
+          if (t[i] !== ':') fallo(); i++; valor(); ws();
+          if (t[i] === ',') { i++; continue; }
+          if (t[i] === '}') { i++; prof--; return; }
+          fallo();
+        }
+      } else if (c === '[') {
+        i++; ws();
+        if (t[i] === ']') { i++; prof--; return; }
+        for (;;) {
+          valor(); ws();
+          if (t[i] === ',') { i++; continue; }
+          if (t[i] === ']') { i++; prof--; return; }
+          fallo();
+        }
+      } else if (c === '"') { cadena(); prof--; return; }
+      const m = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(t.slice(i, i + 400));
+      if (!m) fallo();
+      i += m[0].length; prof--;
+    }
+    try { valor(); ws(); if (i < n) fallo(); return -1; } catch (e) { if (typeof e === 'number') return e; throw e; }
+  }
+  function formatearJson(texto, sangria, minificar) {
+    const t = String(texto == null ? '' : texto);
+    if (!t.trim()) return { ok: false, error: 'No hay nada que formatear.', linea: 0, columna: 0 };
+    let v;
+    try { v = JSON.parse(t); } catch (e) {
+      const pos = posicionErrorJson(t);
+      let linea = 0, columna = 0;
+      if (pos >= 0) { const antes = t.slice(0, pos).split('\n'); linea = antes.length; columna = antes[antes.length - 1].length + 1; }
+      const car = pos >= 0 && pos < t.length ? ' cerca de «' + t.slice(pos, pos + 12).replace(/\s+/g, ' ').trim() + '»' : ' (el texto termina antes de tiempo)';
+      return { ok: false, error: 'JSON no válido' + (linea ? ' en la línea ' + linea + ', columna ' + columna : '') + car + '.', linea, columna };
+    }
+    const n = Math.max(0, Math.min(8, sangria == null ? 2 : sangria | 0));
+    return { ok: true, texto: minificar ? JSON.stringify(v) : JSON.stringify(v, null, n) };
+  }
+
+  const API = { Enrutador, Guarda, escanear, envolver, complejidad, parsearHechos, PROMPT_HECHOS, parseAccion, calcular, trocear, buscarEnDocs,
+    MOTOR_URL, CATALOGO_MODELOS, formatearTamano, avisoDescarga, evaluarWebGPU, detectarWebGPU, modeloDisponible, formatearJson, posicionErrorJson };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Nucleo = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -261,6 +399,8 @@ const LS = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
 let cfg = Object.assign({url:'', modelo:'', capaz:'', clave:'', hechos:true}, LS.get('cfg', {}));
+let motor = 'nube', local = null;   // el motor no se guarda: así nunca se descarga un modelo sin que lo pidas en esa visita
+const MODELO = N.CATALOGO_MODELOS[0];
 let hechos = LS.get('hechos', []), docs = LS.get('docs', []), historial = LS.get('hist', []), imagen = null, ocupado = false;
 
 // ---------- UI ----------
@@ -279,7 +419,7 @@ function pasosUI(burb, pasos){
 }
 function repintar(){
   $('chat').textContent = '';
-  if (!historial.length) burbuja('s', 'Configura tu proveedor en ⚙️ Ajustes y escribe una tarea. Herramientas: pensar, calculadora, Wikipedia, tus documentos, memoria, imágenes.');
+  if (!historial.length) burbuja('s', 'Elige el motor: la nube (configura tu proveedor en ⚙️ Ajustes) o un modelo dentro de este navegador. También tienes 🧰 Utilidades, que funcionan sin IA. Herramientas del agente en la nube: Herramientas: pensar, calculadora, Wikipedia, tus documentos, memoria, imágenes.');
   historial.forEach(m => { const b = burbuja(m.rol === 'user' ? 'u' : 'a', m.texto); if (m.pasos) pasosUI(b, m.pasos); });
 }
 
@@ -404,10 +544,11 @@ async function enviar(){
   burbuja('u', tarea, img); historial.push({rol:'user', texto:tarea});
   const esp = burbuja('s', '⏳ pensando…');
   try {
-    const r = await resolver(tarea, img); esp.remove();
+    if (motor === 'navegador' && local && img) throw new Error('El modelo local no lee imágenes: quita la imagen o usa la nube.');
+    const r = motor === 'navegador' && local ? await chatLocal(tarea) : await resolver(tarea, img); esp.remove();
     const b = burbuja('a', r.respuesta); pasosUI(b, r.pasos);
     historial.push({rol:'asistente', texto:r.respuesta, pasos:r.pasos}); historial = historial.slice(-40); LS.set('hist', historial);
-    if (cfg.hechos) aprender(tarea, r.respuesta);
+    if (cfg.hechos && motor === 'nube') aprender(tarea, r.respuesta);
   } catch(e){ esp.remove(); burbuja('s', '⚠️ ' + e.message); historial.pop(); }
   ocupado = false; $('bEnv').disabled = false; $('q').focus();
 }
@@ -435,7 +576,62 @@ $('bDocs').onclick = () => { pintarDocs(); $('dDoc').showModal(); }; $('dCer').o
 $('fDoc').onchange = async e => { for (const f of e.target.files){ if (f.size > 2e6){ burbuja('s', '⚠️ ' + f.name + ' supera 2 MB.'); continue; }
     const t = await f.text(); docs = docs.filter(d => d.nombre !== f.name); docs.push({nombre:f.name.replace(/[^\w.\- ]/g, '_').slice(0, 80), trozos:N.trocear(t)}); }
   e.target.value = ''; try { LS.set('docs', docs); } catch(x){} pintarDocs(); };
+// ---------- Pestañas ----------
+function mostrar(v){
+  $('vChat').style.display = v === 'chat' ? 'flex' : 'none'; $('vUtil').style.display = v === 'util' ? 'block' : 'none';
+  $('tChat').classList.toggle('on', v === 'chat'); $('tUtil').classList.toggle('on', v === 'util');
+}
+$('tChat').onclick = () => mostrar('chat'); $('tUtil').onclick = () => mostrar('util');
+
+// ---------- Modelo en el navegador (WebLLM) ----------
+function estadoMotor(t){ $('mEstado').textContent = t; }
+async function elegirMotor(valor){
+  if (valor !== 'navegador'){ motor = 'nube'; estadoMotor(''); return; }
+  if (local){ motor = 'navegador'; estadoMotor('listo: ' + MODELO.nombre); return; }
+  estadoMotor('comprobando WebGPU…');
+  const disp = N.modeloDisponible(MODELO, await N.detectarWebGPU(navigator));
+  if (!disp.ok){
+    motor = 'nube'; $('mSel').value = 'nube'; estadoMotor('no disponible aquí');
+    burbuja('s', '⚠️ ' + disp.motivo + ' Las utilidades siguen funcionando y puedes usar la nube.'); return;
+  }
+  $('aTexto').textContent = N.avisoDescarga(MODELO, {yaDescargado: LS.get('modeloListo', '') === MODELO.id});
+  $('dAviso').showModal();
+}
+async function cargarLocal(){
+  $('bEnv').disabled = true; estadoMotor('cargando el motor…');
+  try {
+    const webllm = await import(N.MOTOR_URL);
+    local = await webllm.CreateMLCEngine(MODELO.id, {initProgressCallback: p => estadoMotor(Math.round((p.progress || 0) * 100) + '% · ' + String(p.text || '').slice(0, 70))});
+    LS.set('modeloListo', MODELO.id); motor = 'navegador'; estadoMotor('listo: ' + MODELO.nombre);
+  } catch(e){
+    motor = 'nube'; $('mSel').value = 'nube'; estadoMotor('');
+    burbuja('s', '⚠️ No se pudo cargar el modelo en el navegador: ' + String(e && e.message || e).slice(0, 300) + ' Puedes usar la nube.');
+  }
+  $('bEnv').disabled = ocupado;
+}
+async function chatLocal(tarea){
+  const msgs = [{role:'system', content:'Eres un asistente útil, honesto y breve. Respondes en el idioma del usuario. Si no sabes algo, lo dices.'}];
+  historial.slice(-9, -1).forEach(m => msgs.push({role:m.rol === 'user' ? 'user' : 'assistant', content:m.texto}));
+  msgs.push({role:'user', content:tarea});
+  const r = await local.chat.completions.create({messages:msgs, max_tokens:600, temperature:0.3});
+  const t = r && r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
+  if (typeof t !== 'string') throw new Error('Respuesta inesperada del modelo local.');
+  return {respuesta:t.trim() || '(sin respuesta)', pasos:[]};
+}
+$('mSel').onchange = e => elegirMotor(e.target.value);
+$('aSi').onclick = () => { $('dAviso').close(); cargarLocal(); };
+$('aNo').onclick = () => { $('dAviso').close(); motor = 'nube'; $('mSel').value = 'nube'; estadoMotor(''); };
+
+// ---------- Utilidad: JSON ----------
+function jsonAccion(minificar){
+  const r = N.formatearJson($('jIn').value, +$('jSan').value, minificar), m = $('jMsg');
+  m.className = r.ok ? 'nota bien' : 'nota mal';
+  if (r.ok){ $('jOut').value = r.texto; m.textContent = 'JSON válido (' + r.texto.length + ' caracteres).'; }
+  else { $('jOut').value = ''; m.textContent = r.error; if (r.linea){ const l = $('jIn').value.split('\n'); let pos = 0; for (let i = 0; i < r.linea - 1; i++) pos += l[i].length + 1; $('jIn').focus(); $('jIn').setSelectionRange(pos, pos + (l[r.linea - 1] || '').length); } }
+}
+$('jFmt').onclick = () => jsonAccion(false); $('jMin').onclick = () => jsonAccion(true);
+$('jCop').onclick = async () => { const t = $('jOut').value; if (!t) return; try { await navigator.clipboard.writeText(t); $('jMsg').className = 'nota bien'; $('jMsg').textContent = 'Copiado.'; } catch(e){ $('jOut').select(); $('jMsg').textContent = 'No pude copiar solo: el texto está seleccionado, usa Ctrl+C.'; } };
+
 repintar();
-if (!cfg.url) setTimeout(() => $('bSet').click(), 300);
 })();
 </script></body></html>

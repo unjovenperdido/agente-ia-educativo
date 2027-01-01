@@ -100,11 +100,16 @@ Para gastar poco cupo gratuito: un modelo **barato** (`LLM_MODEL`) atiende casi 
 
 ## Versión web (para probar rápido)
 
-`web/index.html` es una página única (sin servidor, sin dependencias, sin scripts de terceros). **Pruébala ya**: descarga `web/index.html` del repositorio y ábrela con doble clic en tu navegador, o publícala con GitHub Pages (Settings → Pages → Source: *GitHub Actions*; el workflow *Web* la despliega solo en cada cambio).
+`web/index.html` es una página única (sin servidor y sin dependencias; el único script de un tercero es el motor del modelo en el navegador, que solo se carga si aceptas el aviso). **Pruébala ya**: descarga `web/index.html` del repositorio y ábrela con doble clic en tu navegador, o publícala con GitHub Pages (Settings → Pages → Source: *GitHub Actions*; el workflow *Web* la despliega solo en cada cambio).
 
 1. Abre ⚙️ Ajustes, elige un proveedor (Groq u OpenRouter tienen nivel gratuito; también sirve xAI Grok si permite CORS) y pega tu clave. La clave se queda **solo en tu navegador** y solo se envía al proveedor elegido.
 2. Escribe una tarea. Herramientas en el navegador: pensar, calculadora segura (sin `eval`), Wikipedia, búsqueda en tus documentos (📚), memoria de hechos (🧠, visible y borrable) e imágenes (📷, si el modelo es multimodal).
 3. Trae las ideas de OpenJarvis: guarda anti-bucles, escáner de inyección, presupuesto por complejidad.
+
+**Multiherramienta (en construcción).** Pestañas **Chat** y **Utilidades**:
+- **Chat con dos motores:** la nube (tu clave, guardada solo en tu navegador) o un **modelo dentro del navegador** con WebLLM (hoy: Qwen2.5 0.5B, ≈ 290 MB). Antes de descargar, la página muestra el tamaño y los servidores que contactará (jsDelivr y Hugging Face) y pide tu aceptación; sin WebGPU lo dice y todo lo demás sigue funcionando. El modelo local solo conversa (sin herramientas del agente); el motor no se guarda como preferencia, así que nunca se descarga nada sin que lo pidas en esa visita.
+- **Utilidades sin IA ni red:** por ahora, JSON (validar y dar formato). Pendientes: resumir, traducir y preguntar a un documento con el modelo local.
+- Pruebas: `node web/prueba_nucleo.js` (lógica) y `python3 web/prueba_interfaz.py` (interfaz con Chrome sin pantalla; no usa Internet).
 
 Límites: el navegador no puede leer páginas web arbitrarias ni buscar en DuckDuckGo (CORS), ni ejecutar código; para eso usa la app de Linux. Si ves «No se pudo conectar», el proveedor no permite llamadas desde el navegador o la URL/clave es incorrecta. Tras editar `web/nucleo.js` o `web/plantilla.html`, ejecuta `python3 web/construir.py`.
 
