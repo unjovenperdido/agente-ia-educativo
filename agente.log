@@ -1179,3 +1179,67 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 2026-12-31 23:29:27,833 INFO Sueño: olvidó 0 por desuso, 5 duplicados y 0 por tope; conserva 0 recuerdos de la persona (intocables); podó 0 salidas, 0 trazas y 0 lecciones antiguas.
 2026-12-31 23:29:32,838 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
 2026-12-31 23:29:32,839 INFO Agente detenido limpiamente en el ciclo 525
+2027-01-01 17:26:00,237 INFO Reencolados tras reinicio: 0
+2027-01-01 17:26:00,237 INFO === Ciclo 526 (modo real) ===
+2027-01-01 17:26:06,756 INFO Dependencias instaladas: 8
+2027-01-01 17:26:08,518 INFO Modelo: 1 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:26:13,524 INFO === Ciclo 527 (modo real) ===
+2027-01-01 17:26:24,428 INFO Modelo: 2 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:26:29,434 INFO === Ciclo 528 (modo real) ===
+2027-01-01 17:26:30,152 INFO Cola: +9 repos nuevos para 'python flask' (pág. 1)
+2027-01-01 17:26:36,959 INFO Dependencias instaladas: 14
+2027-01-01 17:26:38,798 INFO Modelo: 3 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:26:43,803 INFO === Ciclo 529 (modo real) ===
+2027-01-01 17:26:51,174 WARNING Instalación por lotes fallida; una a una: 7 de 8
+2027-01-01 17:26:53,836 INFO Modelo: 4 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:26:58,842 INFO === Ciclo 530 (modo real) ===
+2027-01-01 17:27:33,529 WARNING Instalación por lotes fallida; una a una: 51 de 52
+2027-01-01 17:27:37,385 INFO Modelo: 6 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:27:42,391 INFO === Ciclo 531 (modo real) ===
+2027-01-01 17:27:47,170 INFO Dependencias instaladas: 5
+2027-01-01 17:27:49,292 INFO Modelo: 7 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:27:54,298 INFO === Ciclo 532 (modo real) ===
+2027-01-01 17:28:07,965 INFO Dependencias instaladas: 17
+2027-01-01 17:28:11,446 INFO Modelo: 8 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:28:16,452 INFO === Ciclo 533 (modo real) ===
+2027-01-01 17:28:32,555 INFO Dependencias instaladas: 30
+2027-01-01 17:28:34,086 INFO Modelo: 9 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:28:39,092 INFO === Ciclo 534 (modo real) ===
+2027-01-01 17:29:05,709 WARNING Instalación por lotes fallida; una a una: 22 de 24
+2027-01-01 17:29:08,747 INFO Modelo: 10 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:29:13,753 INFO === Ciclo 535 (modo real) ===
+2027-01-01 17:29:21,370 INFO Dependencias instaladas: 19
+2027-01-01 17:29:22,731 INFO Modelo: 11 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:29:27,737 INFO === Ciclo 536 (modo real) ===
+2027-01-01 17:29:31,895 INFO Dependencias instaladas: 5
+2027-01-01 17:29:32,808 INFO Modelo: 12 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:29:37,814 INFO === Ciclo 537 (modo real) ===
+2027-01-01 17:29:38,518 INFO Cola: +12 repos nuevos para 'python asyncio' (pág. 1)
+2027-01-01 17:29:59,234 INFO Dependencias instaladas: 52
+2027-01-01 17:30:01,454 INFO Modelo: 13 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:30:06,460 INFO === Ciclo 538 (modo real) ===
+2027-01-01 17:30:21,773 INFO Dependencias instaladas: 20
+2027-01-01 17:30:25,892 INFO Modelo: 14 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:30:30,898 INFO === Ciclo 539 (modo real) ===
+2027-01-01 17:30:52,209 INFO Dependencias instaladas: 23
+2027-01-01 17:30:55,010 INFO Modelo: 15 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:31:00,016 INFO === Ciclo 540 (modo real) ===
+2027-01-01 17:31:10,023 INFO Dependencias instaladas: 11
+2027-01-01 17:31:12,273 INFO Modelo: 17 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:31:17,279 INFO === Ciclo 541 (modo real) ===
+2027-01-01 17:31:27,833 WARNING Instalación por lotes fallida; una a una: 11 de 12
+2027-01-01 17:31:32,198 INFO Modelo: 18 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:31:37,204 INFO === Ciclo 542 (modo real) ===
+2027-01-01 17:31:46,506 INFO Dependencias instaladas: 22
+2027-01-01 17:31:49,773 INFO Modelo: 19 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:31:54,779 INFO === Ciclo 543 (modo real) ===
+2027-01-01 17:32:02,599 INFO Dependencias instaladas: 11
+2027-01-01 17:32:06,285 INFO Modelo: 20 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:32:11,290 INFO === Ciclo 544 (modo real) ===
+2027-01-01 17:32:19,671 INFO Dependencias instaladas: 6
+2027-01-01 17:32:20,540 INFO Modelo: 21 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:32:25,546 INFO === Ciclo 545 (modo real) ===
+2027-01-01 17:32:47,929 WARNING Instalación por lotes fallida; una a una: 20 de 21
+2027-01-01 17:32:49,719 INFO Modelo: 22 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:32:54,725 INFO Modelo: 22 respuestas del modelo, 0 fallos (se usó plantilla), 0 sin modelo configurado; último modelo: openai/gpt-oss-20b
+2027-01-01 17:32:54,725 INFO Agente detenido limpiamente en el ciclo 545
